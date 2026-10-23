@@ -272,11 +272,14 @@ class ACTAlignedMotionCVAEControlPolicy(nn.Module):
             "policy_memory": policy_memory,
             "decoder_hidden": decoder_hidden,
             "pred_action": self.action_head(decoder_hidden),
-            "pred_force": self.force_head(force_hidden),
+            **self._predict_force(force_hidden),
         }
         if decoder_intermediate is not None:
             outputs["decoder_intermediate"] = decoder_intermediate
         return outputs
+
+    def _predict_force(self, force_hidden):
+        return {"pred_force": self.force_head(force_hidden)}
 
     def _assemble_policy_input(
         self,

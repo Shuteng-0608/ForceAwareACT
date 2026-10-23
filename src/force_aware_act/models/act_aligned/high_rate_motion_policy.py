@@ -9,8 +9,10 @@ from torch import nn
 
 from force_aware_act.models.act_aligned.config import (
     ACT_ALIGNED_HIGH_RATE_MOTION_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
     ACTAlignedHighRateConfig,
 )
+from force_aware_act.models.act_aligned.role_force import RoleForceEncoder, RoleForceHeads
 from force_aware_act.models.act_aligned.high_rate_force import (
     ACTAlignedHighRateForceEncoder,
 )
@@ -34,21 +36,25 @@ class ACTAlignedHighRateMotionCVAEPolicy(ACTAlignedMotionCVAEControlPolicy):
         nn.Module.__init__(self)
         self.config = config or ACTAlignedHighRateConfig.motion_control()
         config = self.config
-        if (
-            config.architecture_version
-            != ACT_ALIGNED_HIGH_RATE_MOTION_ARCHITECTURE_VERSION
-        ):
+        if config.architecture_version not in {
+            ACT_ALIGNED_HIGH_RATE_MOTION_ARCHITECTURE_VERSION, ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
+        }:
             raise ValueError(
                 "ACTAlignedHighRateMotionCVAEPolicy requires the native-rate "
                 "motion architecture version"
             )
         self._initialize_common_modules(config)
-        self.high_rate_force_encoder = ACTAlignedHighRateForceEncoder(config)
+        role_model = config.architecture_version == ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION
+        self.high_rate_force_encoder = (RoleForceEncoder(config) if role_model
+                                        else ACTAlignedHighRateForceEncoder(config))
         self.online_force_encoder = ACTAlignedOnlineForceIntervalEncoder(config)
-        self.high_rate_force_head = nn.Linear(
-            config.d_model,
-            config.max_force_samples_per_interval * config.force_dim,
-        )
+        if role_model:
+            self.force_head = RoleForceHeads(config)
+        else:
+            self.high_rate_force_head = nn.Linear(
+                config.d_model,
+                config.max_force_samples_per_interval * config.force_dim,
+            )
 
     def forward(
         self,
@@ -188,6 +194,11 @@ class ACTAlignedHighRateMotionCVAEPolicy(ACTAlignedMotionCVAEControlPolicy):
             "z_VF": force_vision,
         }
 
+    def _predict_force(self, force_hidden):
+        if self.config.architecture_version == ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION:
+            return self.force_head(force_hidden)
+        return super()._predict_force(force_hidden)
+
     def _decode(
         self,
         motion_latent: torch.Tensor,
@@ -200,6 +211,8 @@ class ACTAlignedHighRateMotionCVAEPolicy(ACTAlignedMotionCVAEControlPolicy):
             online,
             return_intermediate_decoder=return_intermediate_decoder,
         )
+        if self.config.architecture_version == ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION:
+            return outputs
         batch_size = outputs["decoder_hidden"].shape[0]
         outputs["pred_force_highrate"] = self.high_rate_force_head(
             outputs["decoder_hidden"][:, :self.config.force_prediction_len]

@@ -23,6 +23,10 @@ from force_aware_act.models.act_aligned import (
 )
 from force_aware_act.models.official_act import OfficialACTConfig, OfficialACTPolicy
 from .contact_latent_mode import validate_contact_latent_mode
+from force_aware_act.models.act_aligned.config import (
+    ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION, ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
+    ROLE_FORCE_ARCHITECTURE_VERSIONS,
+)
 
 
 MODEL_KINDS = ("contact", "motion", "dual-zero", "act")
@@ -52,7 +56,11 @@ class RealRobotOptimizationConfig:
             raise ValueError("backbone learning rate must not exceed main learning rate")
 
 
-def make_model_config(kind, data_config, *, compact=False, chunk_len=100, pretrained=True, force_prediction_steps=None, strict_force_horizon=False):
+def make_model_config(kind, data_config, *, compact=False, chunk_len=100, pretrained=True, force_prediction_steps=None, strict_force_horizon=False, force_architecture="joint"):
+    if force_architecture not in {"joint", "roles"}:
+        raise ValueError("force architecture must be joint or roles")
+    if force_architecture == "roles" and (kind not in {"contact", "motion"} or data_config.force_representation != "end_effector_wrench6"):
+        raise ValueError("role architecture requires contact/motion and sensor wrench6")
     if kind not in MODEL_KINDS:
         raise ValueError(f"unknown model kind: {kind}")
     if kind == "act" and (force_prediction_steps is not None or strict_force_horizon):
@@ -79,6 +87,9 @@ def make_model_config(kind, data_config, *, compact=False, chunk_len=100, pretra
         online_force_interval_duration_s=(data_config.history_period_ns / 1e9
                                          if data_config.history_interval_ms is not None else None),
     )
+    if force_architecture == "roles":
+        values["architecture_version"] = (ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION if kind == "contact"
+                                           else ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION)
     if compact:
         values.update(local_force_dim=16, local_force_encoder_layers=1)
     values["force_prediction_steps"] = force_prediction_steps
@@ -93,6 +104,10 @@ def build_model(kind: str, model_config: dict[str, Any], *, initialize_pretraine
     """Loading a complete checkpoint must not download unrelated backbone weights."""
     config_type = OfficialACTConfig if kind == "act" else ACTAlignedHighRateConfig
     config = config_type(**model_config)
+    if config.architecture_version == ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION and kind != "contact":
+        raise ValueError("role architecture is only supported for contact")
+    if config.architecture_version == ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION and kind != "motion":
+        raise ValueError("motion role architecture is only supported for motion")
     classes = {"contact": ACTAlignedHighRateContactCVAEPolicy,
                "motion": ACTAlignedHighRateMotionCVAEPolicy,
                "dual-zero": ACTAlignedHighRateDualZeroPolicy, "act": OfficialACTPolicy}
@@ -188,7 +203,8 @@ def forward_training(kind, model, criterion, batch, *, sample_posterior=True, po
         **({"posterior_kl_weight": posterior_kl_weight} if kind == "contact" else {}))
     if model.config.force_dim == 6:
         from .wrench_metrics import training_components
-        losses.update(training_components(outputs, batch))
+        losses.update(training_components(outputs, batch, include_roles=(
+            model.config.architecture_version in ROLE_FORCE_ARCHITECTURE_VERSIONS)))
     return outputs, losses
 
 

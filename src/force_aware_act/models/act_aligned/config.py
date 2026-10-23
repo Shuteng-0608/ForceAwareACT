@@ -16,6 +16,11 @@ ACT_ALIGNED_MOTION_CONTROL_ARCHITECTURE_VERSION = (
 ACT_ALIGNED_HIGH_RATE_ARCHITECTURE_VERSION = (
     "act_aligned_contact_cvae_highrate_force_v2"
 )
+ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION = "act_aligned_contact_wrench_roles_v1"
+ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION = "act_aligned_motion_wrench_roles_v1"
+ROLE_FORCE_ARCHITECTURE_VERSIONS = {
+    ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION, ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
+}
 ACT_ALIGNED_HIGH_RATE_MOTION_ARCHITECTURE_VERSION = (
     "act_aligned_motion_cvae_highrate_force_v2"
 )
@@ -26,6 +31,7 @@ ACT_ALIGNED_HIGH_RATE_DUAL_ZERO_ARCHITECTURE_VERSION = (
 _MOTION_ARCHITECTURE_VERSIONS = {
     ACT_ALIGNED_MOTION_CONTROL_ARCHITECTURE_VERSION,
     ACT_ALIGNED_HIGH_RATE_MOTION_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
 }
 _DUAL_ZERO_ARCHITECTURE_VERSIONS = {
     ACT_ALIGNED_HIGH_RATE_DUAL_ZERO_ARCHITECTURE_VERSION,
@@ -106,6 +112,7 @@ class ACTAlignedConfig:
             ACT_ALIGNED_ARCHITECTURE_VERSION,
             ACT_ALIGNED_MOTION_CONTROL_ARCHITECTURE_VERSION,
             ACT_ALIGNED_HIGH_RATE_ARCHITECTURE_VERSION,
+            *ROLE_FORCE_ARCHITECTURE_VERSIONS,
             ACT_ALIGNED_HIGH_RATE_MOTION_ARCHITECTURE_VERSION,
             ACT_ALIGNED_HIGH_RATE_DUAL_ZERO_ARCHITECTURE_VERSION,
         }
@@ -306,8 +313,11 @@ class ACTAlignedHighRateConfig(ACTAlignedConfig):
         if self.force_prediction_steps is not None:
             if type(self.force_prediction_steps) is not int or not 1 <= self.force_prediction_steps <= self.chunk_len:
                 raise ValueError("force_prediction_steps must be an integer between 1 and chunk_len")
+        if self.architecture_version in ROLE_FORCE_ARCHITECTURE_VERSIONS and self.force_dim != 6:
+            raise ValueError("role architecture requires six sensor wrench channels")
         high_rate_versions = {
             ACT_ALIGNED_HIGH_RATE_ARCHITECTURE_VERSION,
+            *ROLE_FORCE_ARCHITECTURE_VERSIONS,
             ACT_ALIGNED_HIGH_RATE_MOTION_ARCHITECTURE_VERSION,
             ACT_ALIGNED_HIGH_RATE_DUAL_ZERO_ARCHITECTURE_VERSION,
         }
@@ -415,7 +425,18 @@ class ACTAlignedHighRateConfig(ACTAlignedConfig):
                 "legacy_force_window_len_role": "unused_by_v2",
             }
         )
-        if self.architecture_version == ACT_ALIGNED_HIGH_RATE_ARCHITECTURE_VERSION:
+        if self.architecture_version in ROLE_FORCE_ARCHITECTURE_VERSIONS:
+            metadata.update(
+                force_roles={"lateral": [0, 1], "axial": [2], "moment": [3, 4, 5]},
+                role_feature_dim=self.local_force_dim,
+                force_role_frame="source_measurement_frame_no_rotation",
+            )
+            if self.architecture_version == ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION:
+                metadata["contact_posterior_layout"] = "time_aligned_action_plus_fused_role_force"
+            else:
+                metadata["motion_posterior_layout"] = "official_action_only"
+                metadata["shared_local_force_encoder"] = False  # Future force is a target only.
+        elif self.architecture_version == ACT_ALIGNED_HIGH_RATE_ARCHITECTURE_VERSION:
             metadata["contact_posterior_layout"] = (
                 "time_aligned_action_plus_encoded_500hz_interval_force"
             )
@@ -441,6 +462,7 @@ def canonical_model_config(values: dict) -> dict:
     result = dict(values)
     if result.get("architecture_version") in {
         ACT_ALIGNED_HIGH_RATE_ARCHITECTURE_VERSION,
+        *ROLE_FORCE_ARCHITECTURE_VERSIONS,
         ACT_ALIGNED_HIGH_RATE_MOTION_ARCHITECTURE_VERSION,
         ACT_ALIGNED_HIGH_RATE_DUAL_ZERO_ARCHITECTURE_VERSION,
     }:

@@ -352,6 +352,9 @@ def render_report(report):
         labels.update(loss_force="六维端点L1", loss_force_highrate="六维区间L1",
                       loss_force_xyz="三维力端点L1", loss_moment_xyz="三维力矩端点L1",
                       loss_force_highrate_xyz="三维力区间L1", loss_moment_highrate_xyz="三维力矩区间L1")
+    if "loss_lateral_force_xyz" in report["latest_losses"]:
+        labels.update(loss_lateral_force_xyz="横向端点L1", loss_axial_force_xyz="轴向端点L1",
+                      loss_lateral_force_highrate_xyz="横向区间L1", loss_axial_force_highrate_xyz="轴向区间L1")
     for key, label in labels.items():
         lines.append(f"  {label:<10} {fmt(report['mean_losses'].get(key))} / {fmt(report['latest_losses'].get(key))}")
     schedule = report.get("posterior_kl_schedule")
@@ -424,6 +427,10 @@ def render_report(report):
             f = val.get(f"episode_macro_force{prefix}_mae_n", val.get(f"force{prefix}_mae_n"))
             m = val.get(f"episode_macro_moment{prefix}_mae_nm", val.get(f"moment{prefix}_mae_nm"))
             lines.append(f"  验证{label}：力 {fmt(f, 5)} N；力矩 {fmt(m, 5)} N·m")
+            lateral = val.get(f"episode_macro_lateral_force{prefix}_mae_n")
+            axial = val.get(f"episode_macro_axial_force{prefix}_mae_n")
+            if lateral is not None:
+                lines.append(f"    横向 {fmt(lateral, 5)} N；轴向 {fmt(axial, 5)} N（分支诊断，不参与早停）")
     for name, info in report["checkpoints"].items():
         lines.append(f"{name}：" + (f"{info['bytes'] / 1024**3:.2f} GiB；{duration(info['age_s'])}前更新" if info["exists"] else "尚未生成"))
     for gpu in report["gpus"]:

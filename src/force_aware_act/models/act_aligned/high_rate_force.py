@@ -50,10 +50,13 @@ class ResidualTemporalConvBlock(nn.Module):
 class ACTAlignedHighRateForceEncoder(nn.Module):
     """Encode each short 500 Hz interval into one ``d_model`` token."""
 
-    def __init__(self, config: ACTAlignedHighRateConfig) -> None:
+    def __init__(self, config: ACTAlignedHighRateConfig, *, input_dim=None,
+                 output_dim=None, activate_output=False) -> None:
         super().__init__()
         self.config = config
-        self.input_projection = nn.Linear(config.force_dim, config.local_force_dim)
+        self.input_dim = config.force_dim if input_dim is None else input_dim
+        self.output_dim = config.d_model if output_dim is None else output_dim
+        self.input_projection = nn.Linear(self.input_dim, config.local_force_dim)
         dilations = tuple(2**index for index in range(config.local_force_encoder_layers))
         self.blocks = nn.ModuleList(
             ResidualTemporalConvBlock(
@@ -65,9 +68,10 @@ class ACTAlignedHighRateForceEncoder(nn.Module):
         )
         self.output_projection = nn.Linear(
             3 * config.local_force_dim,
-            config.d_model,
+            self.output_dim,
         )
-        self.output_norm = nn.LayerNorm(config.d_model)
+        self.output_activation = nn.ReLU() if activate_output else nn.Identity()
+        self.output_norm = nn.LayerNorm(self.output_dim)
 
     def forward(
         self,
@@ -91,7 +95,7 @@ class ACTAlignedHighRateForceEncoder(nn.Module):
         flat_force = force_intervals.reshape(
             batch_size * interval_count,
             sample_count,
-            self.config.force_dim,
+            self.input_dim,
         )
         flat_time = relative_times.reshape(batch_size * interval_count, sample_count)
         flat_padding = sample_padding_mask.reshape(
@@ -125,9 +129,9 @@ class ACTAlignedHighRateForceEncoder(nn.Module):
         last_pool = last_pool * valid_interval.unsqueeze(-1).to(last_pool.dtype)
 
         pooled = torch.cat((mean_pool, max_pool, last_pool), dim=-1)
-        tokens = self.output_norm(self.output_projection(pooled))
+        tokens = self.output_norm(self.output_activation(self.output_projection(pooled)))
         tokens = tokens * valid_interval.unsqueeze(-1).to(tokens.dtype)
-        return tokens.reshape(batch_size, interval_count, self.config.d_model)
+        return tokens.reshape(batch_size, interval_count, self.output_dim)
 
     def _time_encoding(
         self,
@@ -172,7 +176,7 @@ class ACTAlignedHighRateForceEncoder(nn.Module):
             self.config.max_force_samples_per_interval, self.config.online_force_sample_capacity
         }:
             raise ValueError("sample capacity must match an online or future force contract")
-        expected_suffix = (capacity, self.config.force_dim)
+        expected_suffix = (capacity, self.input_dim)
         if force_intervals.ndim != 4 or tuple(force_intervals.shape[-2:]) != expected_suffix:
             raise ValueError(
                 "force_intervals must have shape "

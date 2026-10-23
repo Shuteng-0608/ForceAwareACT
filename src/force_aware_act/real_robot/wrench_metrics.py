@@ -9,10 +9,13 @@ from force_aware_act.act_aligned_training.high_rate_losses import (
 
 
 @torch.no_grad()
-def training_components(outputs, batch):
+def training_components(outputs, batch, *, include_roles=False):
     """Use exactly the existing reductions; these detached values only add logging."""
     result = {}
-    for label, section in (("force", slice(0, 3)), ("moment", slice(3, 6))):
+    groups = (("force", slice(0, 3)), ("moment", slice(3, 6)))
+    if include_roles:
+        groups += (("lateral_force", slice(0, 2)), ("axial_force", slice(2, 3)))
+    for label, section in groups:
         result[f"loss_{label}_xyz"] = masked_optional_l1_loss(
             outputs["pred_force"][..., section], batch.future_force_target[..., section],
             batch.force_target_padding_mask, name=label)
@@ -51,6 +54,9 @@ def evaluate_sensor_force(kind, model, batches, normalization, device, *, force_
     groups = (("force", slice(0, 3), "n"),)
     if dimension == 6:
         groups += (("moment", slice(3, 6), "nm"),)
+    from force_aware_act.models.act_aligned.config import ROLE_FORCE_ARCHITECTURE_VERSIONS
+    if getattr(model.config, "architecture_version", None) in ROLE_FORCE_ARCHITECTURE_VERSIONS:
+        groups += (("lateral_force", slice(0, 2), "n"), ("axial_force", slice(2, 3), "n"))
     sums = {}
     windows = 0
 
@@ -98,7 +104,7 @@ def evaluate_sensor_force(kind, model, batches, normalization, device, *, force_
                     std = normalization.force_std[section]
                     add(f"{label}{suffix}_mae_{unit}", prediction[..., section], target[..., section], padding, std)
                     add(f"{label}_hold{suffix}_mae_{unit}", hold_target[..., section], target[..., section], padding, std)
-                    add(f"{label}{suffix}_normalized_mae", prediction[..., section], target[..., section], padding, [1.] * 3)
+                    add(f"{label}{suffix}_normalized_mae", prediction[..., section], target[..., section], padding, [1.] * len(std))
     finally:
         model.train(previous)
     result = {"windows": windows, "force_representation": force_representation,

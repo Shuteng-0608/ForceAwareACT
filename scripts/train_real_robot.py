@@ -18,7 +18,9 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from force_aware_act.act_aligned_training.high_rate_data import collate_high_rate_samples
-from force_aware_act.models.act_aligned.config import canonical_model_config
+from force_aware_act.models.act_aligned.config import (
+    canonical_model_config, ROLE_FORCE_ARCHITECTURE_VERSIONS,
+)
 from force_aware_act.real_robot.config import RealRobotDataConfig
 from force_aware_act.real_robot.data import RealRobotHighRateDataset
 from force_aware_act.real_robot.reader import RawEpisode, discover_real_robot_episodes
@@ -152,6 +154,8 @@ def parser():
     result.add_argument("--data-config", type=Path)
     result.add_argument("--force-representation", choices=("joint_torque7", "flange_force3", "end_effector_wrench6", "end_effector_force3"),
                         help="Select joint torque, derived flange force3, or raw_v3 sensor wrench6/force3")
+    result.add_argument("--force-architecture", choices=("joint", "roles"),
+                        help="roles: contact/motion wrench6 lateral/axial/moment branches; default: saved or joint")
     result.add_argument("--optimization-config", type=Path)
     result.add_argument("--posterior-kl-schedule", choices=("constant", "linear_warmup"),
                         help="Contact only: defaults to saved schedule or constant optimization-config weight")
@@ -246,6 +250,10 @@ def main(argv=None):
         return inspection
 
     payload = read_checkpoint(args.resume) if args.resume else None
+    force_architecture = args.force_architecture
+    if force_architecture is None:
+        force_architecture = ("roles" if payload and payload["model_config"]["architecture_version"]
+                              in ROLE_FORCE_ARCHITECTURE_VERSIONS else "joint")
     contact_mode = resolve_contact_latent_mode(
         args.model, args.contact_latent_mode, payload["run_config"] if payload else None,
         resume=payload is not None)
@@ -278,7 +286,7 @@ def main(argv=None):
     compact = args.compact or args.mode == "smoke"
     config = make_model_config(args.model, data_config, compact=compact, chunk_len=args.chunk_len,
                                pretrained=not args.no_pretrained, force_prediction_steps=args.force_prediction_steps,
-                               strict_force_horizon=bool(args.strict_force_horizon))
+                               strict_force_horizon=bool(args.strict_force_horizon), force_architecture=force_architecture)
     # ACT normalizes images inside its model. Its data proxy must deliver RGB/255.
     data_model_config = config if args.model != "act" else make_model_config(
         "contact", data_config, compact=compact, chunk_len=args.chunk_len, pretrained=False)
