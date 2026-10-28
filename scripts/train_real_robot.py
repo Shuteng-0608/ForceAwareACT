@@ -23,6 +23,9 @@ from force_aware_act.models.act_aligned.config import (
 )
 from force_aware_act.real_robot.config import RealRobotDataConfig
 from force_aware_act.real_robot.data import RealRobotHighRateDataset
+from force_aware_act.real_robot.anchor_manifest import (
+    anchor_manifest_contract, restrict_dataset_anchors,
+)
 from force_aware_act.real_robot.reader import RawEpisode, discover_real_robot_episodes
 from force_aware_act.real_robot.normalization import compute_real_robot_normalization_stats
 from force_aware_act.real_robot.checkpoint import (
@@ -130,7 +133,7 @@ def validate_output_identity(output_dir, metadata, resume_step):
     for key in ("mode", "batch_size", "seed", "sampling"):
         if previous["run_config"][key] != metadata["run_config"][key]:
             raise ValueError(f"existing output directory differs in {key}")
-    for key in ("evaluation_config", "early_stopping_config", "validation_objectives"):
+    for key in ("evaluation_config", "early_stopping_config", "validation_objectives", "anchor_selection"):
         if canonical(previous["run_config"].get(key)) != canonical(metadata["run_config"].get(key)):
             raise ValueError(f"existing output directory differs in {key}")
     metrics_path = output_dir / "metrics.jsonl"
@@ -162,6 +165,8 @@ def parser():
     result.add_argument("--posterior-kl-warmup-epochs", type=int,
                         help="linear 0->posterior_kl_weight over this many complete sampling epochs")
     result.add_argument("--split", type=Path, help="JSON with train_episode_ids and validation_episode_ids")
+    result.add_argument("--anchor-manifest", type=Path,
+                        help="Frozen grid anchors and source identities for camera ablations")
     result.add_argument("--resume", type=Path)
     result.add_argument("--contact-latent-mode", choices=CONTACT_LATENT_MODES,
                         help="validation/selection only; training always samples the posterior. "
@@ -250,6 +255,10 @@ def main(argv=None):
         return inspection
 
     payload = read_checkpoint(args.resume) if args.resume else None
+    frozen_anchors = json.loads(args.anchor_manifest.read_text()) if args.anchor_manifest else None
+    anchor_selection = anchor_manifest_contract(frozen_anchors) if frozen_anchors is not None else None
+    if payload and canonical(payload["run_config"].get("anchor_selection")) != canonical(anchor_selection):
+        raise ValueError("resume requires the same --anchor-manifest selection")
     force_architecture = args.force_architecture
     if force_architecture is None:
         force_architecture = ("roles" if payload and payload["model_config"]["architecture_version"]
@@ -292,11 +301,17 @@ def main(argv=None):
         "contact", data_config, compact=compact, chunk_len=args.chunk_len, pretrained=False)
     normalization = compute_real_robot_normalization_stats(args.data_root, train_records, data_config)
     train_data = RealRobotHighRateDataset(args.data_root, train_records, normalization, data_model_config, data_config)
+    if frozen_anchors is not None:
+        restrict_dataset_anchors(train_data, frozen_anchors)
     valid_anchor_counts = [len(episode.valid_anchor_indices) for episode in train_data.raw_episodes]
     sampler = RealRobotTrainingSampler(valid_anchor_counts, mode=sampling_mode, seed=args.seed)
     validation_data = (RealRobotHighRateDataset(args.data_root, val_records, normalization, data_model_config, data_config)
                        if val_records else None)
+    if frozen_anchors is not None and validation_data is not None:
+        restrict_dataset_anchors(validation_data, frozen_anchors)
     fingerprints = {r.episode_id: source_fingerprint(r.resolve(args.data_root)) for r in records}
+    if frozen_anchors is not None and canonical(fingerprints) != canonical(frozen_anchors["source_fingerprints"]):
+        raise ValueError("anchor manifest source fingerprints differ from this dataset")
     steps_per_epoch = (len(train_records) + args.batch_size - 1) // args.batch_size
     steps = args.max_sampling_epochs * steps_per_epoch if args.max_sampling_epochs is not None else (args.steps or 2)
     validation_plan = None
@@ -315,6 +330,8 @@ def main(argv=None):
     if args.model == "contact":
         run_config["contact_latent_config"] = contact_latent_contract(contact_mode)
         run_config["posterior_kl_schedule"] = kl_schedule.to_dict()
+    if anchor_selection is not None:
+        run_config["anchor_selection"] = anchor_selection
     if extended_evaluation:
         run_config["evaluation_config"] = {"stride": args.validation_anchor_stride, "selection_metric": args.selection_metric,
                                           "indices_sha256": frozen_validation["indices_sha256"]}

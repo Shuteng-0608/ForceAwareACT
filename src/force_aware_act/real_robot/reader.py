@@ -84,8 +84,10 @@ class RawEpisode:
             if joints != tuple(self.config.joint_names):
                 raise ValueError("joint order does not match the right-arm sampling contract")
             cameras = tuple(_text(x) for x in handle["metadata/camera_names"][...])
-            if set(cameras) != set(self.config.camera_names):
-                raise ValueError("camera names do not match the sampling contract")
+            if len(set(cameras)) != len(cameras):
+                raise ValueError("raw camera names must be distinct")
+            if not set(self.config.camera_names).issubset(cameras):
+                raise ValueError("selected camera names are missing from raw metadata")
             self.provenance = {
                 "path": str(self.path), "schema_version": schema,
                 "source_sha256": _text(handle.attrs.get("source_sha256", "")),

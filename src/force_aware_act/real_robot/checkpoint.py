@@ -93,7 +93,7 @@ def restore_checkpoint(payload, *, model, optimizer, sampler, expected):
     for key in ("batch_size", "seed", "sampling", "mode"):
         if payload["run_config"][key] != expected["run_config"][key]:
             raise ValueError(f"checkpoint run_config.{key} differs from this run")
-    for key in ("evaluation_config", "early_stopping_config", "validation_objectives"):
+    for key in ("evaluation_config", "early_stopping_config", "validation_objectives", "anchor_selection"):
         if canonical(payload["run_config"].get(key)) != canonical(expected["run_config"].get(key)):
             raise ValueError(f"checkpoint run_config.{key} differs from this run")
     if payload["run_config"].get("validation_objectives"):

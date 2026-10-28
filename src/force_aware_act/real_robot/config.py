@@ -67,8 +67,11 @@ class RealRobotDataConfig:
             raise ValueError("this version requires 100 Hz actions and 300 Hz torque slots")
         if tuple(self.joint_names) != tuple(f"Joint{i}_R" for i in range(1, 8)):
             raise ValueError("joint_names must retain Joint1_R through Joint7_R order")
-        if len(self.camera_names) != 2 or len(set(self.camera_names)) != 2:
-            raise ValueError("exactly two distinct camera names are required")
+        if (not 1 <= len(self.camera_names) <= 2
+                or any(not isinstance(name, str) or not name.strip() or "/" in name
+                       for name in self.camera_names)
+                or len(set(self.camera_names)) != len(self.camera_names)):
+            raise ValueError("one or two distinct nonempty camera names are required")
         for name in ("image_height", "image_width", "max_samples_per_interval"):
             if type(getattr(self, name)) is not int or getattr(self, name) <= 0:
                 raise ValueError(f"{name} must be a positive integer")
