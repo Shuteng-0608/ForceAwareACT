@@ -201,9 +201,6 @@ class ACTAlignedHighRateContactPosterior(nn.Module):
         )
         if action_padding_mask is not None:
             action_chunk = action_chunk.masked_fill(action_padding_mask.unsqueeze(-1), 0.0)
-            future_force_tokens = future_force_tokens.masked_fill(
-                action_padding_mask[:, :self.config.force_prediction_len].unsqueeze(-1), 0.0
-            )
         batch_size = qpos.shape[0]
         action_tokens = self.action_adapter(action_chunk)
         if future_force_interval_padding_mask is not None:
@@ -211,10 +208,16 @@ class ACTAlignedHighRateContactPosterior(nn.Module):
                 future_force_interval_padding_mask.unsqueeze(-1),
                 0.0,
             )
+        # Each coarse force interval covers its corresponding action starts.
+        if self.config.force_action_stride > 1:
+            future_force_tokens = future_force_tokens.repeat_interleave(self.config.force_action_stride, dim=1)
+        if action_padding_mask is not None:
+            future_force_tokens = future_force_tokens.masked_fill(
+                action_padding_mask[:, :self.config.force_action_steps].unsqueeze(-1), 0.0)
         # Append absent force FEATURES only; every valid action remains in attention.
-        if self.config.force_prediction_len < self.config.chunk_len:
+        if self.config.force_action_steps < self.config.chunk_len:
             absent = future_force_tokens.new_zeros(
-                batch_size, self.config.chunk_len - self.config.force_prediction_len, self.config.d_model
+                batch_size, self.config.chunk_len - self.config.force_action_steps, self.config.d_model
             )
             future_force_tokens = torch.cat((future_force_tokens, absent), dim=1)
         contact_steps = self.contact_step_norm(action_tokens + future_force_tokens)

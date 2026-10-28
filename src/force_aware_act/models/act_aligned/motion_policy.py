@@ -264,8 +264,9 @@ class ACTAlignedMotionCVAEControlPolicy(nn.Module):
 
         force_hidden = decoder_hidden
         force_steps = getattr(self.config, "force_prediction_len", self.config.chunk_len)
-        if force_steps < self.config.chunk_len:
-            force_hidden = decoder_hidden[:, :force_steps]
+        force_stride = getattr(self.config, "force_action_stride", 1)
+        if force_steps < self.config.chunk_len or force_stride != 1:
+            force_hidden = decoder_hidden[:, :force_steps * force_stride:force_stride]
         outputs = {
             "policy_tokens": policy_tokens,
             "policy_position": policy_position,

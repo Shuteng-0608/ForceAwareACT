@@ -46,8 +46,10 @@ class RealRobotHighRateDataset(Dataset):
             raise ValueError("model camera count does not match raw data contract")
         if model_config.max_online_force_intervals != self.data_config.history_intervals:
             raise ValueError("model history interval count does not match real time duration")
-        if model_config.max_force_samples_per_interval != self.data_config.max_samples_per_interval:
+        if model_config.max_force_samples_per_interval != self.data_config.future_force_sample_capacity:
             raise ValueError("model force sample capacity does not match data contract")
+        if round(model_config.future_force_interval_s * 1e9) != self.data_config.future_force_period_ns:
+            raise ValueError("model future force duration does not match data contract")
         if model_config.online_force_sample_capacity != self.data_config.history_sample_capacity:
             raise ValueError("model online sample capacity does not match data contract")
         if round(model_config.online_force_interval_s * 1e9) != self.data_config.history_period_ns:
@@ -100,7 +102,9 @@ class RealRobotHighRateDataset(Dataset):
             episode.torque_timestamps_ns, anchor, force_count, self.data_config, strict_horizon=strict_horizon)
         force_trace = matching_error_summary(episode.torque_timestamps_ns, force_targets, force_indices)
         force_trace["prediction_steps"] = force_count
-        force_trace["prediction_duration_s"] = force_count / self.data_config.action_rate_hz
+        force_trace["prediction_duration_s"] = force_count * self.data_config.future_force_period_ns / 1e9
+        force_trace["interval_ns"] = self.data_config.future_force_period_ns
+        force_trace["nominal_samples_per_interval"] = self.data_config.samples_per_future_force_interval
         force_trace["valid_endpoint_count"] = int((force_indices[:, -1] >= 0).sum())
         force_trace["endpoint_padding_mask"] = (force_indices[:, -1] < 0).tolist()
         force_trace["first_interval"] = [
@@ -111,9 +115,9 @@ class RealRobotHighRateDataset(Dataset):
         history = pack_torque_history(episode.torque_timestamps_ns, episode.force, anchor, self.data_config)
         if self.data_config.force_representation == "flange_force3":
             future = pack_future_torque(episode.torque_timestamps_ns, episode.force, anchor, force_count, self.data_config, strict_horizon=strict_horizon)
-            endpoint = self.data_config.samples_per_action - 1
+            endpoint = self.data_config.samples_per_future_force_interval - 1
             force_trace.update(
-                valid_conversion_slots=(~future.sample_padding_mask[:, :self.data_config.samples_per_action]).tolist(),
+                valid_conversion_slots=(~future.sample_padding_mask[:, :self.data_config.samples_per_future_force_interval]).tolist(),
                 endpoint_padding_mask=future.sample_padding_mask[:, endpoint].tolist(),
                 valid_endpoint_count=int((~future.sample_padding_mask[:, endpoint]).sum()),
                 timestamp_semantics="max(raw disturbance log_ns, paired state log_ns)")
@@ -174,7 +178,7 @@ class RealRobotHighRateDataset(Dataset):
             return normalized.masked_fill(torch.from_numpy(mask).unsqueeze(-1), 0)
 
         future_tensor = normalize_force(future.values, future.sample_padding_mask)
-        endpoint_slot = self.data_config.samples_per_action - 1
+        endpoint_slot = self.data_config.samples_per_future_force_interval - 1
         endpoint_mask = future.sample_padding_mask[:, endpoint_slot].copy()
         return ACTAlignedHighRateSample(
             images=preprocess_images(episode.images_at(anchor), self.model_config),

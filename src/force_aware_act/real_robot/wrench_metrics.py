@@ -112,7 +112,8 @@ def evaluate_sensor_force(kind, model, batches, normalization, device, *, force_
     # Keep the action count key shared with legacy evaluation consumers.
     result["action_valid_scalars"] = result["action_mae_rad_valid_scalars"]
     if kind != "act":
-        result.update(force_evaluation_steps=count, force_evaluation_duration_s=count / model.config.policy_sample_rate_hz)
+        result.update(force_evaluation_steps=count, force_evaluation_duration_s=count * getattr(
+            model.config, "future_force_interval_s", 1.0 / model.config.policy_sample_rate_hz))
     return result
 
 

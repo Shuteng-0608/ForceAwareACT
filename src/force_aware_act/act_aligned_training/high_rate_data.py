@@ -85,6 +85,7 @@ class ACTAlignedHighRateHDF5Dataset(ACTAlignedHDF5Dataset):
             state_timestamps,
             state_index=timestep,
             chunk_len=self.high_rate_config.force_prediction_len,
+            action_stride=self.high_rate_config.force_action_stride,
             max_samples_per_interval=(
                 self.high_rate_config.max_force_samples_per_interval
             ),

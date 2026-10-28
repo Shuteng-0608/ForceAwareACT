@@ -82,10 +82,14 @@ def make_model_config(kind, data_config, *, compact=False, chunk_len=100, pretra
         policy_sample_rate_hz=data_config.action_rate_hz,
         online_force_window_len=round(data_config.history_duration_s * data_config.torque_rate_hz),
         max_online_force_intervals=data_config.history_intervals,
-        max_force_samples_per_interval=data_config.max_samples_per_interval,
-        max_online_force_samples_per_interval=data_config.history_max_samples_per_interval,
+        max_force_samples_per_interval=data_config.future_force_sample_capacity,
+        max_online_force_samples_per_interval=(data_config.history_sample_capacity
+            if data_config.future_force_sample_capacity != data_config.max_samples_per_interval
+            else data_config.history_max_samples_per_interval),
         online_force_interval_duration_s=(data_config.history_period_ns / 1e9
                                          if data_config.history_interval_ms is not None else None),
+        future_force_interval_duration_s=(data_config.future_force_period_ns / 1e9
+                                         if data_config.future_force_interval_ms is not None else None),
     )
     if force_architecture == "roles":
         values["architecture_version"] = (ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION if kind == "contact"
@@ -335,7 +339,8 @@ def evaluate(kind, model, batches, normalization, device, *, detailed=False, for
             result[f"{name}_mae_per_axis_n"] = (total / (counts[name] / 3)).cpu().tolist() if counts[name] else None
     if kind != "act":
         result["force_evaluation_steps"] = force_evaluation_steps or model.config.force_prediction_len
-        result["force_evaluation_duration_s"] = result["force_evaluation_steps"] / model.config.policy_sample_rate_hz
+        result["force_evaluation_duration_s"] = result["force_evaluation_steps"] * getattr(
+            model.config, "future_force_interval_s", 1.0 / model.config.policy_sample_rate_hz)
     if detailed:
         import numpy as np
         errors = np.concatenate(action_errors)

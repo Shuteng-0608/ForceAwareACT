@@ -36,6 +36,9 @@ class RealRobotDataConfig:
     # None retains the original action-period grouping and shared capacity.
     history_interval_ms: int | None = None
     history_max_samples_per_interval: int | None = None
+    # Future force grouping is independent of the action and history periods.
+    future_force_interval_ms: int | None = None
+    future_force_max_samples_per_interval: int | None = None
     force_representation: str = "joint_torque7"
     wrench_component_units: tuple[str, ...] | None = None
     wrench_frame: str | None = None
@@ -77,12 +80,19 @@ class RealRobotDataConfig:
                 raise ValueError(f"{name} must be a positive integer")
         if self.max_samples_per_interval < self.samples_per_action:
             raise ValueError("sample capacity must include all three future torque slots")
-        for name in ("history_interval_ms", "history_max_samples_per_interval"):
+        for name in ("history_interval_ms", "history_max_samples_per_interval",
+                     "future_force_interval_ms", "future_force_max_samples_per_interval"):
             value = getattr(self, name)
             if value is not None and (type(value) is not int or value <= 0):
                 raise ValueError(f"{name} must be a positive integer or None")
         if self.history_sample_capacity < math.ceil(self.history_period_ns * self.torque_rate_hz / 1e9):
             raise ValueError("history sample capacity must cover the nominal samples per interval")
+        if self.future_force_period_ns % self.action_period_ns:
+            raise ValueError("future force intervals must span whole action periods")
+        if self.future_force_period_ns * self.torque_rate_hz % 1_000_000_000:
+            raise ValueError("future force intervals require integer nominal sample counts")
+        if self.future_force_sample_capacity < self.samples_per_future_force_interval:
+            raise ValueError("future force capacity must cover the nominal interval")
         for name in ("history_duration_s", "state_max_age_ms", "camera_max_age_ms",
                      "action_match_tolerance_ms", "torque_match_tolerance_ms"):
             value = getattr(self, name)
@@ -137,6 +147,20 @@ class RealRobotDataConfig:
         return self.torque_rate_hz // self.action_rate_hz
 
     @property
+    def future_force_period_ns(self):
+        return (self.action_period_ns if self.future_force_interval_ms is None
+                else self.future_force_interval_ms * 1_000_000)
+
+    @property
+    def samples_per_future_force_interval(self):
+        return self.future_force_period_ns * self.torque_rate_hz // 1_000_000_000
+
+    @property
+    def future_force_sample_capacity(self):
+        return (self.max_samples_per_interval if self.future_force_max_samples_per_interval is None
+                else self.future_force_max_samples_per_interval)
+
+    @property
     def state_max_age_ns(self):
         return round(self.state_max_age_ms * 1e6)
 
@@ -147,7 +171,8 @@ class RealRobotDataConfig:
     def to_dict(self):
         values = asdict(self)
         for name in ("wrench_component_units", "wrench_frame", "force_std_floor",
-                     "history_interval_ms", "history_max_samples_per_interval"):
+                     "history_interval_ms", "history_max_samples_per_interval",
+                     "future_force_interval_ms", "future_force_max_samples_per_interval"):
             if values[name] is None:
                 values.pop(name)
         if self.force_representation == "joint_torque7":
@@ -214,4 +239,11 @@ class RealRobotDataConfig:
                               source_force_component_units=WRENCH_UNITS, force_channel_indices=(0, 1, 2),
                               channel_selection="observations/ee_wrench[:, :3]; before normalization and encoding",
                               moment_input=False, moment_target=False)
+        if self.future_force_interval_ms is not None or self.future_force_max_samples_per_interval is not None:
+            result["future_force_packing"] = {
+                "interval_ns": self.future_force_period_ns,
+                "sample_capacity": self.future_force_sample_capacity,
+                "nominal_samples_per_interval": self.samples_per_future_force_interval,
+                "boundary": "(left,right]", "sample_rate_hz": self.torque_rate_hz,
+                "packing": "fixed_nominal_slots_with_independent_missing_masks"}
         return result

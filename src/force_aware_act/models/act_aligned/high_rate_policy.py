@@ -250,7 +250,7 @@ class ACTAlignedHighRateContactCVAEPolicy(ACTAlignedContactCVAEPolicy):
             return outputs
         batch_size = outputs["decoder_hidden"].shape[0]
         outputs["pred_force_highrate"] = self.high_rate_force_head(
-            outputs["decoder_hidden"][:, :self.config.force_prediction_len]
+            outputs["decoder_hidden"][:, :self.config.force_action_steps:self.config.force_action_stride]
         ).reshape(
             batch_size,
             self.config.force_prediction_len,

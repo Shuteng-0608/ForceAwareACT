@@ -242,6 +242,8 @@ def main(argv=None):
     data_config = RealRobotDataConfig.from_dict(json.loads(args.data_config.read_text())) if args.data_config else RealRobotDataConfig()
     if args.force_representation is not None:
         data_config = replace(data_config, force_representation=args.force_representation)
+    if args.model == "act" and data_config.future_force_interval_ms is not None:
+        raise ValueError("ACT has no future force prediction intervals")
     if args.model == "act" and data_config.force_representation == "flange_force3":
         raise ValueError("ACT has no force input; choose contact/motion/dual-zero for flange_force3")
     records = discover_real_robot_episodes(args.data_root, data_config)
@@ -357,12 +359,14 @@ def main(argv=None):
             "force_history_interval_s": data_config.history_period_ns / 1e9,
             "force_history_intervals": data_config.history_intervals,
             "force_history_sample_capacity": data_config.history_sample_capacity,
-            "future_force_interval_s": 1.0 / data_config.action_rate_hz,
-            "future_force_sample_capacity": data_config.max_samples_per_interval,
+            "future_force_interval_s": config.future_force_interval_s,
+            "future_force_sample_capacity": data_config.future_force_sample_capacity,
             "force_prediction_steps": config.force_prediction_len,
-            "force_prediction_duration_s": config.force_prediction_len / data_config.action_rate_hz,
-            "force_nominal_samples": config.force_prediction_len * data_config.samples_per_action,
-            "contact_posterior": ("full_action_plus_full_force" if config.force_prediction_len == config.chunk_len
+            "force_prediction_duration_s": config.force_prediction_len * config.future_force_interval_s,
+            "force_nominal_samples": config.force_prediction_len * data_config.samples_per_future_force_interval,
+            "force_action_stride": config.force_action_stride,
+            "force_decoder_action_indices": list(range(0, config.force_action_steps, config.force_action_stride)),
+            "contact_posterior": ("full_action_plus_full_force" if config.force_action_steps == config.chunk_len
                                   else "full_action_plus_force_prefix") if args.model == "contact" else "not_used",
             "force_pooling": ["mean", "max", "last"],
             "force_source_upper_bound": ("anchor_plus_force_horizon" if config.bounds_force_source_timestamps

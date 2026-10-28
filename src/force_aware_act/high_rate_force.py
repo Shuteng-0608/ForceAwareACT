@@ -233,6 +233,7 @@ def build_future_force_intervals(
     state_index: int,
     chunk_len: int,
     max_samples_per_interval: int,
+    action_stride: int = 1,
 ) -> PackedForceIntervals:
     """Build action-response intervals ``(t_j, t_j+1]`` for one chunk."""
 
@@ -250,14 +251,16 @@ def build_future_force_intervals(
         raise IndexError("state_index is outside state_timestamps")
     if not isinstance(chunk_len, int) or isinstance(chunk_len, bool) or chunk_len <= 0:
         raise ValueError("chunk_len must be a positive integer")
+    if type(action_stride) is not int or action_stride <= 0:
+        raise ValueError("action_stride must be a positive integer")
 
-    valid_intervals = min(chunk_len, states.shape[0] - state_index - 1)
+    valid_intervals = min(chunk_len, (states.shape[0] - state_index - 1) // action_stride)
     force_ts, values = _validate_force_series(force_timestamps, force_values)
     if valid_intervals:
         valid = pack_force_intervals(
             force_ts,
             values,
-            states[state_index : state_index + valid_intervals + 1],
+            states[state_index : state_index + valid_intervals * action_stride + 1 : action_stride],
             max_samples_per_interval=max_samples_per_interval,
         )
     else:

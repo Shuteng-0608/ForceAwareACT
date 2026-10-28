@@ -303,6 +303,7 @@ class ACTAlignedHighRateConfig(ACTAlignedConfig):
     # Online history may have wider intervals; future heads retain their capacity.
     max_online_force_samples_per_interval: int | None = None
     online_force_interval_duration_s: float | None = None
+    future_force_interval_duration_s: float | None = None
     local_force_dim: int = 128
     local_force_encoder_layers: int = 4
 
@@ -355,6 +356,19 @@ class ACTAlignedHighRateConfig(ACTAlignedConfig):
                 raise ValueError("online interval duration/count must cover the nominal history window")
             if self.online_force_sample_capacity < math.ceil(duration * self.force_sample_rate_hz):
                 raise ValueError("online sample capacity cannot hold the nominal history interval")
+        future_duration = self.future_force_interval_duration_s
+        if future_duration is not None:
+            if (isinstance(future_duration, bool) or not isinstance(future_duration, (int, float))
+                    or not math.isfinite(future_duration) or future_duration <= 0):
+                raise ValueError("future force interval duration must be finite and positive")
+            stride = future_duration * self.policy_sample_rate_hz
+            if stride < 1 or not math.isclose(stride, round(stride)):
+                raise ValueError("future force intervals must span whole action steps")
+            if self.force_prediction_len * self.force_action_stride > self.chunk_len:
+                raise ValueError("future force duration must fit within the action chunk")
+            nominal = future_duration * self.force_sample_rate_hz
+            if not math.isclose(nominal, round(nominal)) or self.max_force_samples_per_interval < round(nominal):
+                raise ValueError("future force capacity must cover integer nominal samples")
 
     @property
     def online_force_sample_capacity(self) -> int:
@@ -373,6 +387,19 @@ class ACTAlignedHighRateConfig(ACTAlignedConfig):
     @property
     def force_prediction_len(self) -> int:
         return self.chunk_len if self.force_prediction_steps is None else self.force_prediction_steps
+
+    @property
+    def future_force_interval_s(self) -> float:
+        return (1.0 / self.policy_sample_rate_hz if self.future_force_interval_duration_s is None
+                else self.future_force_interval_duration_s)
+
+    @property
+    def force_action_stride(self) -> int:
+        return round(self.future_force_interval_s * self.policy_sample_rate_hz)
+
+    @property
+    def force_action_steps(self) -> int:
+        return self.force_prediction_len * self.force_action_stride
 
     @property
     def force_encoder_token_count(self) -> int:
@@ -408,7 +435,9 @@ class ACTAlignedHighRateConfig(ACTAlignedConfig):
                 "strict_force_horizon": self.strict_force_horizon,
                 "force_source_timestamps_bounded": self.bounds_force_source_timestamps,
                 "force_prediction_steps": self.force_prediction_len,
-                "force_prediction_duration_s": self.force_prediction_len / self.policy_sample_rate_hz,
+                "force_prediction_duration_s": self.force_prediction_len * self.future_force_interval_s,
+                "future_force_interval_s": self.future_force_interval_s,
+                "future_force_action_stride": self.force_action_stride,
                 "force_sample_rate_hz": self.force_sample_rate_hz,
                 "policy_sample_rate_hz": self.policy_sample_rate_hz,
                 "online_force_window_len": self.online_force_window_len,
@@ -473,4 +502,6 @@ def canonical_model_config(values: dict) -> dict:
             result["max_online_force_samples_per_interval"] = result.get("max_force_samples_per_interval", 20)
         if result.get("online_force_interval_duration_s") is None:
             result["online_force_interval_duration_s"] = 1.0 / result.get("policy_sample_rate_hz", 30.0)
+        if result.get("future_force_interval_duration_s") is None:
+            result["future_force_interval_duration_s"] = 1.0 / result.get("policy_sample_rate_hz", 30.0)
     return result
