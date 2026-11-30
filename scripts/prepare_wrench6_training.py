@@ -14,6 +14,7 @@ sys.path.insert(0, str(REPO / 'src'))
 from force_aware_act.real_robot.config import RealRobotDataConfig
 from force_aware_act.real_robot.reader import RawEpisode, discover_real_robot_episodes
 from force_aware_act.real_robot.normalization import compute_real_robot_normalization_stats
+from force_aware_act.real_robot.force_preprocessing import apply_force_deadband
 from force_aware_act.real_robot.sampling import future_torque_slot_indices
 
 
@@ -76,11 +77,14 @@ def main(argv=None):
     split=make_split([r.episode_id for r in records],source_groups)
     train=[r for r in records if r.episode_id in split['train_episode_ids']]
     stats=compute_real_robot_normalization_stats(args.data_root,train,cfg)
-    per_episode={};training_values=[];training_quiet_candidates=[];phase={}
+    per_episode={};training_values=[];training_raw_values=[];training_quiet_candidates=[];phase={}
     for record in records:
         raw=RawEpisode(record.resolve(args.data_root),cfg)
         train_role=record.episode_id in split['train_episode_ids']
-        if train_role: training_values.append(raw.force)
+        processed=apply_force_deadband(raw.force,cfg.force_deadband_thresholds)
+        if train_role:
+            training_values.append(processed)
+            training_raw_values.append(raw.force)
         # Low-activity candidates are diagnostics only, never certified contact-free calibration.
         windows=[]
         for start in range(0,len(raw.force)-299,300):
@@ -98,10 +102,11 @@ def main(argv=None):
             endpoint_hits+=int((match[:,-1]>=0).sum());endpoints+=20
             if anchor+200000000<=raw.torque_timestamps_ns[-1]:
                 full_hits+=int((match>=0).sum());full_slots+=match.size
-        normalized=(raw.force-np.asarray(stats.force_mean))/np.asarray(stats.force_std)
+        normalized=(processed-np.asarray(stats.force_mean))/np.asarray(stats.force_std)
         per_episode[record.episode_id]={
             'role':next(role for role in ['train','validation','test'] if record.episode_id in split[role+'_episode_ids']),
             'diagnostics':raw.diagnostics,'wrench_distribution':distribution(raw.force),
+            'processed_wrench_distribution':distribution(processed),
             'normalized_abs_p99':np.quantile(np.abs(normalized),.99,axis=0).tolist(),
             'normalized_abs_max':np.abs(normalized).max(0).tolist(),
             'normalized_abs_gt5_fraction':(np.abs(normalized)>5).mean(0).tolist(),
@@ -119,6 +124,8 @@ def main(argv=None):
             'data_contract':cfg.contract_dict(),'split_counts':{role:len(split[role+'_episode_ids']) for role in ['train','validation','test']},
             'normalization_source':'40 training recordings; each native sensor sample once',
             'normalization':stats.to_dict(),'training_distribution':distribution(values),
+            'training_raw_distribution':distribution(np.concatenate(training_raw_values)),
+            'force_preprocessing':cfg.contract_dict().get('force_preprocessing'),
             'training_normalized_abs_p99':np.quantile(np.abs(normalized),.99,axis=0).tolist(),
             'training_normalized_abs_max':np.abs(normalized).max(0).tolist(),
             'floor_active_axes':(values.std(0)<np.asarray(cfg.force_std_floor)).tolist(),

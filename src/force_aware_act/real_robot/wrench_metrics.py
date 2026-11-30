@@ -82,6 +82,10 @@ def evaluate_sensor_force(kind, model, batches, normalization, device, *, force_
             add("hold_current_qpos_mae_rad", hold_q[:, None].expand_as(batch.action_chunk), batch.action_chunk,
                 batch.action_padding_mask, normalization.action_std)
             if detailed:
+                for prefix in (10, 50, 100):
+                    add(f"action_prefix{prefix}_mae_rad", outputs["pred_action"][:, :prefix],
+                        batch.action_chunk[:, :prefix], batch.action_padding_mask[:, :prefix],
+                        normalization.action_std)
                 for slot in (0, 10, 19, 50, 99):
                     if slot < batch.action_chunk.shape[1]:
                         add(f"action_step{slot}_mae_rad", outputs["pred_action"][:, slot:slot+1],

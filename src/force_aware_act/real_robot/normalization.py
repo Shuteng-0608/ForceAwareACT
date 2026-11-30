@@ -5,6 +5,7 @@ import numpy as np
 from force_aware_act.act_aligned_training.normalization import NormalizationStats, _MomentAccumulator
 from .reader import RawEpisode
 from .config import RealRobotDataConfig
+from .force_preprocessing import apply_force_deadband
 
 
 def compute_real_robot_normalization_stats(data_root, episodes, config=None, *, minimum_std=1e-2):
@@ -21,9 +22,9 @@ def compute_real_robot_normalization_stats(data_root, episodes, config=None, *, 
             for start in range(0, len(episode.torque), 2048):
                 values, valid = episode.force.read(slice(start, start + 2048))
                 if valid.any():
-                    accumulators[2].update(values[valid])
+                    accumulators[2].update(apply_force_deadband(values[valid], config.force_deadband_thresholds))
         else:
-            accumulators[2].update(episode.force)
+            accumulators[2].update(apply_force_deadband(episode.force, config.force_deadband_thresholds))
         count += 1
     if not count:
         raise ValueError("normalization requires explicit training episodes")

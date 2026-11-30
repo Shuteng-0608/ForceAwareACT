@@ -81,6 +81,8 @@ def save_checkpoint(path, *, model, optimizer, sampler, global_step, metadata):
 
 def restore_checkpoint(payload, *, model, optimizer, sampler, expected):
     # Check everything before mutating model/optimizer or the random streams.
+    from .lr_schedule import validate_saved_schedule
+    validate_saved_schedule(payload, expected["run_config"].get("learning_rate_schedule"))
     validate_contact_latent_identity(payload["run_config"], expected["run_config"])
     validate_kl_schedule_identity(payload, expected)
     for key in ("model_kind", "model_config", "data_config", "data_contract", "normalization",

@@ -2,6 +2,7 @@
 
 from dataclasses import asdict, dataclass
 import math
+from numbers import Real
 
 
 RAW_SCHEMA_VERSION = "real_robot_right_arm_raw_v2"
@@ -43,10 +44,19 @@ class RealRobotDataConfig:
     wrench_component_units: tuple[str, ...] | None = None
     wrench_frame: str | None = None
     force_std_floor: tuple[float, ...] | None = None
+    # Physical units, inclusive +/- threshold. None preserves old checkpoints.
+    force_deadband_thresholds: tuple[float, ...] | None = None
 
     def __post_init__(self):
         if self.force_representation not in {"joint_torque7", "flange_force3", "end_effector_wrench6", "end_effector_force3"}:
             raise ValueError("unsupported force_representation")
+        if self.force_deadband_thresholds is not None:
+            values = self.force_deadband_thresholds
+            if (not isinstance(values, (tuple, list)) or len(values) != self.force_dim
+                    or any(isinstance(v, bool) or not isinstance(v, Real)
+                           or not math.isfinite(v) or v < 0 for v in values)):
+                raise ValueError(f"force_deadband_thresholds requires {self.force_dim} finite nonnegative per-axis values")
+            object.__setattr__(self, "force_deadband_thresholds", tuple(float(v) for v in values))
         if self.uses_wrench_sensor:
             if self.wrench_component_units is None or tuple(self.wrench_component_units) != WRENCH_UNITS[:self.force_dim]:
                 raise ValueError("wrench_component_units must explicitly confirm selected SI units in fixed axis order")
@@ -171,6 +181,7 @@ class RealRobotDataConfig:
     def to_dict(self):
         values = asdict(self)
         for name in ("wrench_component_units", "wrench_frame", "force_std_floor",
+                     "force_deadband_thresholds",
                      "history_interval_ms", "history_max_samples_per_interval",
                      "future_force_interval_ms", "future_force_max_samples_per_interval"):
             if values[name] is None:
@@ -188,7 +199,7 @@ class RealRobotDataConfig:
         values = dict(values)
         if "action_grid_phase_mode" not in values:
             values["action_grid_phase_mode"] = "first_action"
-        for name in ("camera_names", "joint_names", "wrench_component_units", "force_std_floor"):
+        for name in ("camera_names", "joint_names", "wrench_component_units", "force_std_floor", "force_deadband_thresholds"):
             if name in values and values[name] is not None:
                 values[name] = tuple(values[name])
         return cls(**values)
@@ -246,4 +257,18 @@ class RealRobotDataConfig:
                 "nominal_samples_per_interval": self.samples_per_future_force_interval,
                 "boundary": "(left,right]", "sample_rate_hz": self.torque_rate_hz,
                 "packing": "fixed_nominal_slots_with_independent_missing_masks"}
+        if self.force_deadband_thresholds is not None:
+            result["force_preprocessing"] = {
+                "version": "symmetric_physical_deadband_v1",
+                "thresholds": self.force_deadband_thresholds,
+                "units": (WRENCH_UNITS[:self.force_dim] if self.uses_wrench_sensor
+                          else ("N",) * 3 if self.force_representation == "flange_force3"
+                          else ("N*m",) * 7),
+                "rule": "abs(x_i) <= threshold_i -> 0; otherwise keep x_i",
+                "stage": "physical values before float32 packing and normalization",
+                "applies_to": ("online_history", "posterior_future_force", "endpoint_target",
+                               "interval_target", "training_normalization"),
+                "mask_policy": "zero is a valid measurement; masks and timestamps unchanged",
+                "prediction_semantics": "deadband-processed physical force; predictions are not hard-thresholded",
+            }
         return result

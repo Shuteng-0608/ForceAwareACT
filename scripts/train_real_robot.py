@@ -36,6 +36,7 @@ from force_aware_act.real_robot.training_sampling import (
     resolve_training_sampling_mode,
 )
 from force_aware_act.real_robot.training_control import EarlyStoppingConfig, EarlyStoppingController
+from force_aware_act.real_robot.lr_schedule import validate_config, apply_schedule, schedule_state
 from force_aware_act.real_robot.kl_schedule import resolve_kl_schedule, validate_kl_schedule_identity
 from force_aware_act.real_robot.multi_metric_control import (
     MultiMetricController, resolve_metric_mode, restore_multi_metric_controller, validation_objectives,
@@ -133,7 +134,7 @@ def validate_output_identity(output_dir, metadata, resume_step):
     for key in ("mode", "batch_size", "seed", "sampling"):
         if previous["run_config"][key] != metadata["run_config"][key]:
             raise ValueError(f"existing output directory differs in {key}")
-    for key in ("evaluation_config", "early_stopping_config", "validation_objectives", "anchor_selection"):
+    for key in ("evaluation_config", "early_stopping_config", "validation_objectives", "anchor_selection", "learning_rate_schedule", "milestone_interval"):
         if canonical(previous["run_config"].get(key)) != canonical(metadata["run_config"].get(key)):
             raise ValueError(f"existing output directory differs in {key}")
     metrics_path = output_dir / "metrics.jsonl"
@@ -155,11 +156,19 @@ def parser():
                         help="test: held-out full-network check, explicit budget up to 300 updates")
     result.add_argument("--model", choices=MODEL_KINDS, default="contact")
     result.add_argument("--data-config", type=Path)
+    result.add_argument("--force-deadband-thresholds", type=float, nargs="+",
+                        help="Physical-unit per-axis symmetric deadbands; abs(x)<=threshold becomes zero "
+                             "before normalization, for history and force targets. Overrides data config.")
     result.add_argument("--force-representation", choices=("joint_torque7", "flange_force3", "end_effector_wrench6", "end_effector_force3"),
                         help="Select joint torque, derived flange force3, or raw_v3 sensor wrench6/force3")
     result.add_argument("--force-architecture", choices=("joint", "roles"),
                         help="roles: contact/motion wrench6 lateral/axial/moment branches; default: saved or joint")
+    result.add_argument("--paired-budget", action="store_true")
     result.add_argument("--optimization-config", type=Path)
+    result.add_argument("--lr-schedule-config", type=Path,
+                        help="Fixed optimizer-step warmup/cosine JSON; omitted preserves constant LR")
+    result.add_argument("--milestone-interval", type=int, default=0,
+                        help="Keep numbered checkpoints at this optimizer-step interval; 0 disables")
     result.add_argument("--posterior-kl-schedule", choices=("constant", "linear_warmup"),
                         help="Contact only: defaults to saved schedule or constant optimization-config weight")
     result.add_argument("--posterior-kl-warmup-epochs", type=int,
@@ -204,6 +213,8 @@ def parser():
 
 def main(argv=None):
     args = parser().parse_args(argv)
+    if args.milestone_interval < 0:
+        raise ValueError("milestone interval must be nonnegative")
     resolve_contact_latent_mode(args.model, args.contact_latent_mode)
     if args.model != "contact" and (args.posterior_kl_schedule is not None or args.posterior_kl_warmup_epochs is not None):
         raise ValueError("posterior KL schedule flags are only supported for contact")
@@ -242,6 +253,8 @@ def main(argv=None):
     data_config = RealRobotDataConfig.from_dict(json.loads(args.data_config.read_text())) if args.data_config else RealRobotDataConfig()
     if args.force_representation is not None:
         data_config = replace(data_config, force_representation=args.force_representation)
+    if args.force_deadband_thresholds is not None:
+        data_config = replace(data_config, force_deadband_thresholds=tuple(args.force_deadband_thresholds))
     if args.model == "act" and data_config.future_force_interval_ms is not None:
         raise ValueError("ACT has no future force prediction intervals")
     if args.model == "act" and data_config.force_representation == "flange_force3":
@@ -316,6 +329,12 @@ def main(argv=None):
         raise ValueError("anchor manifest source fingerprints differ from this dataset")
     steps_per_epoch = (len(train_records) + args.batch_size - 1) // args.batch_size
     steps = args.max_sampling_epochs * steps_per_epoch if args.max_sampling_epochs is not None else (args.steps or 2)
+    lr_schedule = (json.loads(args.lr_schedule_config.read_text()) if args.lr_schedule_config
+                   else payload["run_config"].get("learning_rate_schedule") if payload else None)
+    if lr_schedule is not None:
+        validate_config(lr_schedule)
+        if steps > lr_schedule.get("hold_until_step", lr_schedule["total_steps"]):
+            raise ValueError("training budget exceeds fixed learning-rate schedule")
     validation_plan = None
     extended_evaluation = args.validation_anchor_stride != 1 or args.selection_metric != "action_mae_rad"
     if extended_evaluation:
@@ -332,8 +351,23 @@ def main(argv=None):
     if args.model == "contact":
         run_config["contact_latent_config"] = contact_latent_contract(contact_mode)
         run_config["posterior_kl_schedule"] = kl_schedule.to_dict()
+    if args.paired_budget:
+        if (args.mode != "train" or steps != 150000 or stopping_config.patience != 50
+                or args.validation_interval != 500 or not lr_schedule or lr_schedule["total_steps"] != 100000):
+            raise ValueError("paired experiment requires the agreed validation and budget settings")
+        run_config["paired_protocol"] = {"budget_steps": [20000, 50000, 100000],
+                                          "stop_metric": "episode_macro_action_mae_rad", "extension_cap": steps}
+        run_config["validation_interval_steps"] = args.validation_interval
+        import hashlib
+        ordered = [(train_records[i].episode_id, int(grid)) for i, grid in train_data.index]
+        run_config["train_anchor_sha256"] = hashlib.sha256(json.dumps(ordered, separators=(",", ":")).encode()).hexdigest()
+
     if anchor_selection is not None:
         run_config["anchor_selection"] = anchor_selection
+    if lr_schedule is not None:
+        run_config["learning_rate_schedule"] = lr_schedule
+    if args.milestone_interval:
+        run_config["milestone_interval"] = args.milestone_interval
     if extended_evaluation:
         run_config["evaluation_config"] = {"stride": args.validation_anchor_stride, "selection_metric": args.selection_metric,
                                           "indices_sha256": frozen_validation["indices_sha256"]}
@@ -383,7 +417,7 @@ def main(argv=None):
                 EarlyStoppingController(stopping_config))
     if stopping_config.patience and payload and not objectives:
         stopping.load_state_dict(payload["early_stopping_state"])
-    if stopping.stopped:
+    if stopping.stopped and not args.paired_budget:
         raise ValueError("checkpoint already satisfied early stopping")
     if start >= steps:
         raise ValueError("--steps must exceed the checkpoint's completed steps")
@@ -396,6 +430,15 @@ def main(argv=None):
     metrics_file = args.output_dir / "metrics.jsonl"
     last_metrics = None
     best_metric = payload.get("best_metric") if payload else None
+    from force_aware_act.real_robot.paired_budget import record_decisions
+    full_result = args.output_dir / "decisions" / "sufficient" / "selection.json"
+    if args.paired_budget and payload:
+        if payload["run_config"].get("paired_protocol") != run_config["paired_protocol"]:
+            raise ValueError("resume requires the original paired protocol")
+        if not (args.output_dir / "best.pt").exists():
+            raise ValueError("resume requires the recorded action-best snapshot")
+        if bool(payload.get("sufficient_step")) != full_result.exists():
+            raise ValueError("restore the decision artifacts that belong to this checkpoint")
     completed = start
     train_seconds, read_seconds, validation_seconds = 0.0, 0.0, 0.0
     if args.record_timing and device.type == "cuda":
@@ -403,6 +446,10 @@ def main(argv=None):
 
     def checkpoint_metadata():
         result = {**metadata, "best_metric": best_metric}
+        if lr_schedule is not None:
+            result["lr_schedule_state"] = schedule_state(lr_schedule, step, asdict(settings))
+        if args.paired_budget and full_result.exists():
+            result["sufficient_step"] = json.loads(full_result.read_text())["decision_step"]
         if kl_schedule is not None:
             result["posterior_kl_schedule_state"] = kl_schedule.state(step)
         if stopping_config.patience:
@@ -422,6 +469,7 @@ def main(argv=None):
             contact_latent_mode=mode)
 
     for step in range(start + 1, steps + 1):
+        rates = apply_schedule(optimizer, lr_schedule, step, asdict(settings)) if lr_schedule else None
         tick = time.perf_counter()
         indices = sampler.sample_batch(args.batch_size)
         batch = collate_high_rate_samples([train_data[index] for index in indices]).to(device)
@@ -436,6 +484,9 @@ def main(argv=None):
                "sample_episode_ids": [train_records[train_data.index[index][0]].episode_id for index in indices],
                "sample_anchor_grid_indices": [train_data.index[index][1] for index in indices],
                "batch_size_actual": len(indices)}
+        if rates is not None:
+            row["learning_rates"] = rates
+            row["lr_schedule_factor"] = schedule_state(lr_schedule, step, asdict(settings))["factor"]
         if sampling_mode == EPISODIC_UNIFORM_SAMPLING:
             row.update(sampling_epoch=sampler.epoch, sampling_epoch_complete=sampler.epoch_complete)
         if args.record_timing:
@@ -475,15 +526,27 @@ def main(argv=None):
                     best_metric = selected
                     save_checkpoint(args.output_dir / "best.pt", model=model, optimizer=optimizer,
                                     sampler=sampler, global_step=step, metadata=checkpoint_metadata())
+        should_finish = stopping.stopped
+        if args.paired_budget:
+            if "held_out_validation" in row:
+                action_control = stopping.controls["action"] if objectives else stopping
+                row["paired_action_stop_state"] = action_control.state_dict()
+                record_decisions(args.output_dir, step, action_control.stopped, args.model,
+                                 selected, best_metric, action_control.state_dict())
+            should_finish = step >= 100000 and full_result.exists()
         with metrics_file.open("a") as stream:
             stream.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n")
         print(json.dumps(row, ensure_ascii=False, allow_nan=False), flush=True)
-        if step % args.checkpoint_interval == 0 or step == steps or stopping.stopped:
+        if step % args.checkpoint_interval == 0 or step == steps or should_finish:
             save_checkpoint(args.output_dir / "last.pt", model=model, optimizer=optimizer,
                             sampler=sampler, global_step=step, metadata=checkpoint_metadata())
+        if args.milestone_interval and step % args.milestone_interval == 0:
+            save_checkpoint(args.output_dir / f"epoch_{sampler.completed_epochs:05d}_step_{step:06d}.pt",
+                            model=model, optimizer=optimizer, sampler=sampler, global_step=step,
+                            metadata=checkpoint_metadata())
         last_metrics = row
         completed = step
-        if stopping.stopped:
+        if should_finish:
             break
     # Verify save/load, strict metadata, weights and the next sampled batch without
     # allocating a second full network on the GPU.
@@ -498,9 +561,16 @@ def main(argv=None):
                "train_anchors": len(train_data), "validation_anchors": len(validation_data) if validation_data else 0,
                "checkpoint_round_trip": "passed", "final_metrics": last_metrics,
                "checkpoint": str(args.output_dir / "last.pt")}
+    if args.paired_budget:
+        summary["termination"] = "paired_protocol_complete"
+        summary["sufficient_decision"] = json.loads(full_result.read_text())
+        summary["fixed_budget_step"] = 100000
     if objectives:
         summary["best_checkpoints"] = stopping.best
         summary["multi_metric_state"] = stopping.state_dict()
+    if lr_schedule is not None:
+        summary["learning_rate_schedule"] = lr_schedule
+        summary["lr_schedule_state"] = saved["lr_schedule_state"]
     if sampling_mode == EPISODIC_UNIFORM_SAMPLING:
         summary.update(sampling_epoch=sampler.epoch, completed_sampling_epochs=sampler.completed_epochs)
     if args.record_timing:

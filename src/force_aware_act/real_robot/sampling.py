@@ -4,6 +4,7 @@ import numpy as np
 
 from force_aware_act.high_rate_force import PackedForceIntervals
 from .config import RealRobotDataConfig
+from .force_preprocessing import apply_force_deadband
 
 
 def estimate_action_grid_phase_ns(timestamps_ns, period_ns, window_ns):
@@ -61,13 +62,13 @@ def match_time_slots(timestamps_ns, target_ns, tolerance_ns, *, after_ns=None):
     return result
 
 
-def _read_force(values, indices, dimension):
+def _read_force(values, indices, dimension, deadband_thresholds=None):
     if hasattr(values, "read"):
         data, valid = values.read(indices)
     else:
         data = np.asarray(values)[indices]
         valid = np.ones(len(data), dtype=np.bool_)
-    data = np.asarray(data, dtype=np.float32)
+    data = np.asarray(apply_force_deadband(data, deadband_thresholds), dtype=np.float32)
     if data.shape != (len(valid), dimension):
         raise ValueError("force stream dimension differs from its representation")
     return data, np.asarray(valid, dtype=np.bool_)
@@ -83,7 +84,8 @@ def pack_torque_history(timestamps_ns, values, anchor_ns, config: RealRobotDataC
     counts = np.zeros(n, dtype=np.int64)
     start = int(anchor_ns) - n * config.history_period_ns
     begin, end = np.searchsorted(times, [start, int(anchor_ns)], side="right")
-    selected, selected_valid = _read_force(values, slice(begin, end), config.force_dim)
+    selected, selected_valid = _read_force(values, slice(begin, end), config.force_dim,
+                                          config.force_deadband_thresholds)
     for interval in range(n):
         left = start + interval * config.history_period_ns
         right = left + config.history_period_ns
@@ -128,7 +130,8 @@ def pack_future_torque(timestamps_ns, values, anchor_ns, chunk_len, config: Real
     n = config.samples_per_future_force_interval
     relative[:, :n] = np.arange(1, n + 1) / config.torque_rate_hz
     intervals, slots = np.nonzero(indices >= 0)
-    selected, valid = _read_force(values, indices[intervals, slots], config.force_dim)
+    selected, valid = _read_force(values, indices[intervals, slots], config.force_dim,
+                                 config.force_deadband_thresholds)
     packed[intervals, slots] = selected
     mask[intervals, slots] = ~valid
     packed[mask] = 0
