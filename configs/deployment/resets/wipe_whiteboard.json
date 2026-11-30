@@ -1,0 +1,152 @@
+{
+  "schema_version": "robot_deployment_session_v1",
+  "name": "wipe_whiteboard_return_to_start_v1",
+  "_comments": {
+    "purpose": "仅供scripts/deployment/return_to_start.py --config使用；不是run_robot.py模型运行配置。四个WWB模型共用。",
+    "joint_limits": "实际反馈与固定复位目标均受此绝对角度范围检查；不修改机器人控制器内部限位。",
+    "margin": "脚本在JSON下限减0.05、上限加0.05rad。此文件已计入该行为，最终有效范围为62条WWB实际/指令极值及复位目标的包络再各扩0.1rad；J2下限按采集backup guard -1.6961rad封顶。",
+    "motion": "脚本硬编码速度3%、加速度3%、默认等待30秒，目标[-110,-90,90,-110,0,0,0]度。这里未执行任何复位。",
+    "force": "复位脚本不加载模型、相机、六维力补偿或力保护配置，仅采用关节反馈和控制器状态检查。"
+  },
+  "robot": {
+    "ip": "192.168.1.190",
+    "sdk": "/home/shutiao/TJ_FX_ROBOT_CONTRL_SDK/DEMO_C++/libMarvinSDK.so",
+    "transport": "../../../build/right_arm_sensor_control_protective_sdk20261026.so"
+  },
+  "controller": {
+    "right_joint_stiffness": [
+      12.0,
+      12.0,
+      12.0,
+      10.0,
+      9.0,
+      9.0,
+      9.0
+    ],
+    "right_joint_damping": [
+      0.3,
+      0.3,
+      0.3,
+      0.2,
+      0.2,
+      0.2,
+      0.2
+    ],
+    "velocity_ratio_percent": 3,
+    "acceleration_ratio_percent": 3
+  },
+  "limits": {
+    "joint_min_rad": [
+      -2.0671636,
+      -1.6461,
+      0.89151202,
+      -2.13697355,
+      -0.24797354,
+      -0.27210566,
+      -0.59377029
+    ],
+    "joint_max_rad": [
+      -1.22116715,
+      -0.88633103,
+      2.15165049,
+      -1.11538331,
+      0.70833063,
+      0.33885778,
+      0.58031896
+    ]
+  },
+  "session": {
+    "allow_hardware": true,
+    "expected_sdk_version": 100343014,
+    "expected_sdk_sha256": "ac80fb5e30963bbede64bc5d0e6d866cb33e2b753de632acfb62e85ae1256492"
+  },
+  "reference": {
+    "created_date": "2026-11-17",
+    "source_dataset": "/home/stw/Downloads/wipe-whiteboard-62-20261115-hdf5_raw_v3",
+    "records": 62,
+    "retained_training_validation_records": 60,
+    "source_streams": [
+      "observations/joint_pos",
+      "action"
+    ],
+    "joint_order": [
+      "Joint1_R",
+      "Joint2_R",
+      "Joint3_R",
+      "Joint4_R",
+      "Joint5_R",
+      "Joint6_R",
+      "Joint7_R"
+    ],
+    "target_deg": [
+      -110.0,
+      -90.0,
+      90.0,
+      -110.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "data_and_target_min_rad": [
+      -2.0171636010478626,
+      -1.677381359942048,
+      0.9415120244138517,
+      -2.0869735528096958,
+      -0.19797354330205988,
+      -0.2221056591797815,
+      -0.5437702900638588
+    ],
+    "data_and_target_max_rad": [
+      -1.2711671481978195,
+      -0.9363310303862786,
+      2.101650485308953,
+      -1.165383306122922,
+      0.6583306251484431,
+      0.288857783960129,
+      0.5303189610422001
+    ],
+    "requested_total_margin_rad": 0.1,
+    "reset_loader_extra_margin_rad": 0.05,
+    "effective_joint_min_rad": [
+      -2.1171636,
+      -1.6961,
+      0.84151202,
+      -2.18697355,
+      -0.29797354,
+      -0.32210566,
+      -0.64377029
+    ],
+    "effective_joint_max_rad": [
+      -1.17116715,
+      -0.83633103,
+      2.20165049,
+      -1.06538331,
+      0.75833063,
+      0.38885778,
+      0.63031896
+    ],
+    "collection_guard_min_rad": [
+      -3.1268,
+      -1.6961,
+      -0.0201,
+      -2.5508,
+      -3.1268,
+      -1.0673,
+      -1.5909
+    ],
+    "collection_guard_max_rad": [
+      1.5909,
+      0.0201,
+      3.1268,
+      0.1201,
+      3.1268,
+      1.0673,
+      1.5909
+    ],
+    "capped_axes": [
+      "J2_lower"
+    ],
+    "return_script_sha256": "ebc4cce88fac02e5598a881fd6ad44182e46ff4130c8bff807e2eea51c34a951",
+    "audit_file": "build/wwb_reset_limits_audit_20261117.json"
+  }
+}
