@@ -76,17 +76,17 @@ def _read_force(values, indices, dimension):
 def pack_torque_history(timestamps_ns, values, anchor_ns, config: RealRobotDataConfig):
     """Keep every actual sample in (anchor-duration, anchor], including real gaps."""
     times = np.asarray(timestamps_ns, dtype=np.int64)
-    n, capacity = config.history_intervals, config.max_samples_per_interval
+    n, capacity = config.history_intervals, config.history_sample_capacity
     packed = np.zeros((n, capacity, config.force_dim), dtype=np.float32)
     relative = np.zeros((n, capacity), dtype=np.float32)
     mask = np.ones((n, capacity), dtype=np.bool_)
     counts = np.zeros(n, dtype=np.int64)
-    start = int(anchor_ns) - n * config.action_period_ns
+    start = int(anchor_ns) - n * config.history_period_ns
     begin, end = np.searchsorted(times, [start, int(anchor_ns)], side="right")
     selected, selected_valid = _read_force(values, slice(begin, end), config.force_dim)
     for interval in range(n):
-        left = start + interval * config.action_period_ns
-        right = left + config.action_period_ns
+        left = start + interval * config.history_period_ns
+        right = left + config.history_period_ns
         lo = int(np.searchsorted(times, left, side="right"))
         hi = int(np.searchsorted(times, right, side="right"))
         count = hi - lo
@@ -102,7 +102,8 @@ def pack_torque_history(timestamps_ns, values, anchor_ns, config: RealRobotDataC
 
 def future_torque_slot_indices(timestamps_ns, anchor_ns, chunk_len, config: RealRobotDataConfig, *, strict_horizon=False):
     """Expose the exact raw-source mapping used by future supervision and audits."""
-    count = chunk_len * config.samples_per_action
+    samples_per_interval = config.samples_per_future_force_interval
+    count = chunk_len * samples_per_interval
     offsets = np.rint(np.arange(1, count + 1, dtype=np.float64)
                       * (1e9 / config.torque_rate_hz)).astype(np.int64)
     targets = int(anchor_ns) + offsets
@@ -111,20 +112,21 @@ def future_torque_slot_indices(timestamps_ns, anchor_ns, chunk_len, config: Real
     if strict_horizon:
         # Matching tolerance must not admit a source after the requested horizon.
         matched = np.flatnonzero(indices >= 0)
-        outside = np.asarray(timestamps_ns)[indices[matched]] > int(anchor_ns) + chunk_len * config.action_period_ns
+        outside = np.asarray(timestamps_ns)[indices[matched]] > int(anchor_ns) + chunk_len * config.future_force_period_ns
         indices[matched[outside]] = -1
-    return indices.reshape(chunk_len, config.samples_per_action), targets.reshape(chunk_len, config.samples_per_action)
+    return indices.reshape(chunk_len, samples_per_interval), targets.reshape(chunk_len, samples_per_interval)
 
 
 def pack_future_torque(timestamps_ns, values, anchor_ns, chunk_len, config: RealRobotDataConfig, *, strict_horizon=False):
-    """Three fixed torque slots per 10 ms action; missing values keep their slots."""
+    """Fixed nominal slots per force interval; missing values keep their slots."""
     indices, _ = future_torque_slot_indices(timestamps_ns, anchor_ns, chunk_len, config, strict_horizon=strict_horizon)
-    shape = (chunk_len, config.max_samples_per_interval)
+    shape = (chunk_len, config.future_force_sample_capacity)
     packed = np.zeros((*shape, config.force_dim), dtype=np.float32)
     relative = np.zeros(shape, dtype=np.float32)
     mask = np.ones(shape, dtype=np.bool_)
     # Query times and holes keep their nominal positions, including invalid conversions.
-    relative[:, :config.samples_per_action] = np.arange(1, config.samples_per_action + 1) / config.torque_rate_hz
+    n = config.samples_per_future_force_interval
+    relative[:, :n] = np.arange(1, n + 1) / config.torque_rate_hz
     intervals, slots = np.nonzero(indices >= 0)
     selected, valid = _read_force(values, indices[intervals, slots], config.force_dim)
     packed[intervals, slots] = selected

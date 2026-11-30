@@ -4,6 +4,7 @@ import json
 import multiprocessing as mp
 from pathlib import Path
 import queue
+import signal
 import time
 import uuid
 
@@ -11,7 +12,26 @@ from .command_session import CommandSession, SessionOptions
 from .contracts import PERIOD_NS
 
 
-def run_loop(session, transport, inbox, feedback_out, stop_event, overflow, output, hud_channel=None):
+STOP_REASONS = (None, 'operator_or_parent_stop', 'operator_interrupt', 'run_duration_elapsed', 'parent_stop')
+
+
+def request_process_stop(reason_code, reason='operator_or_parent_stop'):
+    """Latch the first request independently of the prediction queue."""
+    if reason_code.value == 0:
+        reason_code.value = STOP_REASONS.index(reason)
+
+
+def install_worker_stop_handlers(reason_code):
+    # The SDK owner must finish its state machine when the terminal signals the
+    # entire process group. The signal handler only writes a shared integer,
+    # avoiding Event/queue locks that a signal could interrupt in this process.
+    def stop(*_):
+        request_process_stop(reason_code, 'operator_interrupt')
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(signum, stop)
+
+
+def run_loop(session, transport, inbox, feedback_out, stop_event, overflow, output, hud_channel=None, stop_reason=None):
     """Used by the hardware worker and nominal offline tests; no CUDA here."""
     output = Path(output)
     errors = []
@@ -27,7 +47,9 @@ def run_loop(session, transport, inbox, feedback_out, stop_event, overflow, outp
              (output/"execution.jsonl").open("w", buffering=262144) as ticks:
             while not session.terminal:
                 now = time.monotonic_ns()
-                if stop_event.is_set():
+                if stop_reason is not None and stop_reason.value:
+                    session.stop(STOP_REASONS[stop_reason.value], now)
+                elif stop_event.is_set():
                     session.stop("operator_or_parent_stop", now)
                 if overflow.is_set():
                     session.stop("ipc_overflow", now)
@@ -107,7 +129,8 @@ def run_loop(session, transport, inbox, feedback_out, stop_event, overflow, outp
 
 
 def _worker(selection, options, shim, sdk, address, origin_ns, run_id,
-            inbox, feedback_out, stop_event, overflow, output, hud_channel):
+            inbox, feedback_out, stop_event, overflow, output, hud_channel, stop_reason):
+    install_worker_stop_handlers(stop_reason)
     # Imported only in the explicitly enabled child, never in the default CLI.
     from .sdk_transport import RightArmTransport
     transport = None
@@ -122,7 +145,7 @@ def _worker(selection, options, shim, sdk, address, origin_ns, run_id,
                                  enable_control=True, operator_confirmed_no_contact=True,
                                  sensor_ft=sensor, output=output)
         transport.open(address)
-        run_loop(session, transport, inbox, feedback_out, stop_event, overflow, output, hud_channel)
+        run_loop(session, transport, inbox, feedback_out, stop_event, overflow, output, hud_channel, stop_reason)
     except BaseException as exc:
         if sensor is not None:
             sensor.close()
@@ -144,12 +167,13 @@ class CommandProcess:
         context = mp.get_context("spawn")
         self.inbox, self.feedback_out = context.Queue(128), context.Queue(256)
         self.stop_event, self.overflow = context.Event(), context.Event()
+        self.stop_reason = context.RawValue("i", 0)
         self.process = context.Process(target=_worker, args=(selection, options, str(shim), str(sdk), address,
-            self.origin_ns, self.run_id, self.inbox, self.feedback_out, self.stop_event, self.overflow, str(output), hud_channel))
+            self.origin_ns, self.run_id, self.inbox, self.feedback_out, self.stop_event, self.overflow, str(output), hud_channel, self.stop_reason))
         self.process.start()
 
     def publish(self, kind, **payload):
-        if self.stop_event.is_set():
+        if self.stop_reason.value or self.stop_event.is_set():
             return
         if not self.process.is_alive():
             raise RuntimeError("command worker exited; no automatic restart")
@@ -159,8 +183,8 @@ class CommandProcess:
             self.overflow.set()
             raise RuntimeError("command input queue full; send permission revoked")
 
-    def stop(self):
-        self.stop_event.set()  # Independent of queued predictions.
+    def stop(self, reason='operator_or_parent_stop'):
+        request_process_stop(self.stop_reason, reason)
 
     def close(self):
         self.stop()

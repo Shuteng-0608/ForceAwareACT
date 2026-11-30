@@ -1,0 +1,30 @@
+{
+  "goal_id": "x15y08",
+  "kind": "sphere",
+  "verified": false,
+  "target_q_rad": null,
+  "tolerance_q_rad": null,
+  "frame_id": "marvin_m6_ccs40_right_base",
+  "entrance_m": null,
+  "insertion_axis": null,
+  "target_quaternion_xyzw": null,
+  "depth_min_m": null,
+  "depth_max_m": null,
+  "lateral_tolerance_m": null,
+  "angle_tolerance_rad": null,
+  "max_joint_velocity_rad_s": 0.01,
+  "dwell_ms": 500.0,
+  "max_sample_gap_ms": 20.0,
+  "pose_max_age_ms": 20.0,
+  "progress_timeout_s": null,
+  "progress_epsilon": 0.01,
+  "provenance": "2026-11-05 operator requested estimated x15y08. Same rigid perpendicular 25mm lattice as x14y09/x15y10, fitted to five deepest-position training centers. Anchor x14y08 [512.1823319185962, -316.25505582658764, 227.3659766422819] mm; add one +x step, unchanged y; delta [0.7099979243781817, -0.5619135533689479, -24.983597741436654] mm; estimated center [512.8923298429744, -316.81696937995656, 202.38237890084525] mm. Not measured or physically verified at x15y08. Assumes unchanged base/grid and comparable final flange orientation. Radius 4mm and dwell 500ms retained. Goal selection affects completion monitoring only, not model goal conditioning or Cartesian action translation. Source and calculation: build/x15y08_estimated_goal_20261105/calculation.json.",
+  "target_position_m": [
+    0.5128923298429744,
+    -0.31681696937995657,
+    0.20238237890084526
+  ],
+  "radius_m": 0.004,
+  "coarse_completion_accepted": true,
+  "pose_source": "m6_ccs40_right_flange_fk"
+}

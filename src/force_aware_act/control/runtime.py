@@ -87,7 +87,7 @@ class ShadowController:
 
     def camera(self, name, received_ns, now_ns):
         timestamp(received_ns); timestamp(now_ns)
-        if name not in ("d455", "d405") or received_ns > now_ns:
+        if name not in self.config.camera_names or received_ns > now_ns:
             self.safety.trip("invalid_camera_timestamp", now_ns)
         elif name in self.camera_ns and received_ns < self.camera_ns[name]:
             self.safety.trip("camera_time_reversed", now_ns)
@@ -118,7 +118,7 @@ class ShadowController:
         if self.state == "WAITING":
             # Only shadow execution auto-starts; no robot mode/enable call exists.
             latest=self.safety.latest
-            ready=(latest is not None and len(self.camera_ns)==2
+            ready=(latest is not None and set(self.camera_ns)==set(self.config.camera_names)
                    and 0 <= now_ns-latest.timestamp_ns <= self.config.feedback_max_age_ms*1e6
                    and 0 <= now_ns-latest.force_timestamp_ns <= self.config.force_max_age_ms*1e6
                    and all(0 <= now_ns-t <= self.config.camera_max_age_ms*1e6 for t in self.camera_ns.values())
@@ -134,7 +134,8 @@ class ShadowController:
                 self.safety.trip("task_timeout", now_ns)
             if now_ns < tick_ns or now_ns - tick_ns > self.config.execution_lateness_ms * 1e6:
                 self.safety.trip("execution_deadline", now_ns)
-            if any(not 0 <= now_ns - t <= self.config.camera_max_age_ms * 1e6 for t in self.camera_ns.values()):
+            if (set(self.camera_ns) != set(self.config.camera_names)
+                    or any(not 0 <= now_ns - t <= self.config.camera_max_age_ms * 1e6 for t in self.camera_ns.values())):
                 self.safety.trip("camera_timeout", now_ns)
             self._sync_fault(now_ns)
         if self.state == "RUNNING_SHADOW":

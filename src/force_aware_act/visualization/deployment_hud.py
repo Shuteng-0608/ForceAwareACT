@@ -177,8 +177,17 @@ class DeploymentHud:
         def text(value, x, y, scale=.48, color=(225,225,225)):
             cv2.putText(image, str(value), (int(x*scale_x),int(y*scale_y)), cv2.FONT_HERSHEY_SIMPLEX,
                         scale*min(scale_x,scale_y), color, 1, cv2.LINE_AA)
+        manual = self.goal.get('completion_mode') == 'manual'
+        if manual:
+            background = tuple(int(v) for v in image[0, 0])
+            cv2.rectangle(image, (0, 0), (int(900*scale_x), int(58*scale_y)), background, -1)
+            text('MANUAL TASK / FT SENSOR', 32, 44, .8)
+            cv2.rectangle(image, (0, int(678*scale_y)),
+                          (image.shape[1]-1, image.shape[0]-1), background, -1)
+            text('FT rotated using same-frame joint feedback | completion by operator', 32, 701, .45)
         label={'saved_log_replay':'LOG REPLAY','readonly_feedback':'READ ONLY'}.get(status['source_mode'],'DEPLOYMENT')
-        text(label+' / '+self.goal['goal_id'], 22, 142, .64)
+        text(label+' / '+('MANUAL' if manual
+                         else str(self.goal['goal_id'])), 22, 142, .64)
         text(status['state'], 22, 176, .52)
         text('ZERO: '+status['calibration_status'], 22, 205)
         text('VIEW: '+('RAW' if self.raw_display else f"CAUSAL LPF {self.config['smoothing_time_constant_s']*1000:g}ms"), 22, 234)
@@ -213,7 +222,9 @@ class DeploymentHud:
             else:
                 text(f'RESIDUAL: {e["relative_residual"]:.1%}', 970, 480)
                 text(f'CONDITION: {e["condition"]:.2f}', 970, 512)
-            text(f'GOAL: {e["distance_mm"]:.1f} mm' if e['distance_mm'] is not None else 'GOAL: not selected', 970, 544)
+            goal_label = ('COMPLETION: OPERATOR' if manual else
+                          f'GOAL: {e["distance_mm"]:.1f} mm' if e['distance_mm'] is not None else 'GOAL: not selected')
+            text(goal_label, 970, 544, .4 if manual else .48)
             if e['diagnostics']:
                 text(' / '.join(e['diagnostics'])[:30], 970, 582, .4, (90,190,240))
         else:
@@ -223,6 +234,10 @@ class DeploymentHud:
                       (int(937*scale_x),int(594*scale_y)), (44,37,29), -1)
         text(('Sensor gravity compensation + task tare' if self.config.get('source_kind') == 'right_ft_sensor'
               else 'Deployment joint zero | no additional display tare'), 363, 583, .44)
+        if manual:
+            cv2.rectangle(image, (int(340*scale_x),int(596*scale_y)),
+                          (int(937*scale_x),int(620*scale_y)), (44,37,29), -1)
+            text('DISPLAY AXES / PREVIEW', 500, 611, .44, (90,190,240))
         return image, status
 
 

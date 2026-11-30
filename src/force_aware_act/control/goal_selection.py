@@ -16,31 +16,33 @@ class GoalSelection:
     config: ShadowConfig
     profile_id: str
     manifest_path: Path
-    config_path: Path
+    config_path: Path | None
     manifest_sha256: str
-    config_sha256: str
+    config_sha256: str | None
     base_sha256: str
     controller_baseline_json: str
     controller_baseline_sha256: str
+    selection_method: str = "operator_goal_id"
 
     def to_dict(self):
         """Self-contained run snapshot, detached from later edits to the profile."""
         goal = self.config.goal
         return {
             "schema_version": "explicit_goal_selection_v1",
-            "selection_method": "operator_goal_id",
-            "goal_id": goal.goal_id,
+            "selection_method": self.selection_method,
+            "goal_id": None if goal.kind == "disabled" else goal.goal_id,
+            "completion_mode": "manual" if goal.kind == "disabled" else "sphere",
             "locked_for_run": True,
             "model_conditioned_on_goal_id": False,
             "profile_id": self.profile_id,
             "manifest_path": str(self.manifest_path),
-            "config_path": str(self.config_path),
+            "config_path": str(self.config_path) if self.config_path else None,
             "manifest_sha256": self.manifest_sha256,
             "config_sha256": self.config_sha256,
             "base_sha256": self.base_sha256,
             "controller_baseline": json.loads(self.controller_baseline_json),
             "controller_baseline_sha256": self.controller_baseline_sha256,
-            "target_position_m": list(goal.target_position_m),
+            "target_position_m": list(goal.target_position_m) if goal.target_position_m is not None else None,
             "frame_id": goal.frame_id,
             "pose_source": goal.pose_source,
             "radius_m": goal.radius_m,

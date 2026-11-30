@@ -1,0 +1,30 @@
+{
+  "goal_id": "x14y08",
+  "kind": "sphere",
+  "verified": false,
+  "target_q_rad": null,
+  "tolerance_q_rad": null,
+  "frame_id": "marvin_m6_ccs40_right_base",
+  "entrance_m": null,
+  "insertion_axis": null,
+  "target_quaternion_xyzw": null,
+  "depth_min_m": null,
+  "depth_max_m": null,
+  "lateral_tolerance_m": null,
+  "angle_tolerance_rad": null,
+  "max_joint_velocity_rad_s": 0.01,
+  "dwell_ms": 500.0,
+  "max_sample_gap_ms": 20.0,
+  "pose_max_age_ms": 20.0,
+  "progress_timeout_s": null,
+  "progress_epsilon": 0.01,
+  "provenance": "2026-10-26: sensor55; equal-episode median of last 0.5s FK in 40 train episodes; 3mm/500ms occupancy passed 40 train + 10 validation + 5 test; coarse flange sphere, not peg-tip or exact insertion label; 2026-10-28: operator approved radius 4mm, retaining 500ms dwell, after review of successful rollouts f59c1a and 94a243; 2026-11-02: operator selected replacement center from the new 59-episode dataset: 8 x14y08 training recordings, each deepest measured flange FK position in its final 5s along fixed insertion axis (median terminal sensor +Z axis from original 40 training recordings, base [0.9999655421176901,-0.001130247147075412,0.008224178904954997]); coordinate-wise median across those 8 deepest positions. Current center [512.1823319185962,-316.25505582658764,227.3659766422819] mm. Retain radius 4mm, dwell 500ms, coarse flange completion semantics. Previous center/occupancy claims above describe the historical version. See build/x14y08_deepest_goal_update_20261102.",
+  "target_position_m": [
+    0.5121823319185962,
+    -0.31625505582658764,
+    0.22736597664228192
+  ],
+  "radius_m": 0.004,
+  "coarse_completion_accepted": true,
+  "pose_source": "m6_ccs40_right_flange_fk"
+}

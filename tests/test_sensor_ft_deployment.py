@@ -178,11 +178,13 @@ def test_nominal_controller_waits_for_sensor_tare_and_hud_uses_sensor_origin(lib
 
 
 @pytest.fixture
-def stopped_sensor_session(library, calibration, tmp_path):
+def stopped_sensor_session(library, calibration, tmp_path, request):
     spec = importlib.util.spec_from_file_location('stop_helpers', Path(__file__).with_name('test_command_session.py'))
     helper = importlib.util.module_from_spec(spec); spec.loader.exec_module(helper)
     path, data = calibration
     selected = select_goal('x14y08', ROOT/'configs/deployment/profiles/contact_sensor55_x14y08_v1')
+    selected = replace(selected,config=replace(selected.config,limits=replace(selected.config.limits,
+        joint_external_torque_protection_enabled=getattr(request,'param',True))))
     q = (np.array(selected.config.limits.joint_min_rad)+selected.config.limits.joint_max_rad)/2
     transport = helper.JournalTransport(q)
     sensor = SensorFT(path, library)
@@ -263,6 +265,7 @@ def test_post_stop_monitor_records_force_when_additional_thresholds_are_unset(st
 
 
 @pytest.mark.parametrize('axis', range(6))
+@pytest.mark.parametrize('stopped_sensor_session',[True,False],indirect=True)
 def test_sensor_axis_limit_submits_idle_in_the_detection_call(stopped_sensor_session, axis):
     session, transport, start, row = stopped_sensor_session
     session.options = replace(session.options, servo_off_on_fault=True)

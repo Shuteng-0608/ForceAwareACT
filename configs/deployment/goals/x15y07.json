@@ -55,7 +55,7 @@
       -0.3171945277254988,
       0.20114012095771278
     ],
-    "radius_m": 0.003,
+    "radius_m": 0.004,
     "coarse_completion_accepted": true,
     "pose_source": "m6_ccs40_right_flange_fk"
   }

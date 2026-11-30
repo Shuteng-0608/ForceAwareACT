@@ -52,8 +52,11 @@ class Limits:
     # delegate speed/acceleration to the controller; no hardware setup occurs here.
     motion_guard: str = "velocity_acceleration"
     max_command_step_rad: Optional[tuple] = None
+    joint_external_torque_protection_enabled: bool = True
 
     def __post_init__(self):
+        if type(self.joint_external_torque_protection_enabled) is not bool:
+            raise ValueError("joint_external_torque_protection_enabled must be a JSON boolean")
         if self.authority not in ("unconfigured", "synthetic_test", "dataset_diagnostic", "operator_reviewed"):
             raise ValueError("unknown limit authority")
         if self.motion_guard not in ("velocity_acceleration", "step_reject"):
@@ -75,8 +78,9 @@ class Limits:
             if any(v is None for v in trio):
                 raise ValueError("soft torque protection requires release, soft and hard limits")
             release, soft, hard = map(np.asarray, trio)
-            if np.any(release < 0) or np.any(release >= soft) or np.any(soft >= hard):
-                raise ValueError("require 0 <= release < soft < hard for each joint")
+            # Equal soft/hard thresholds retain the immediate hard-stop path.
+            if np.any(release < 0) or np.any(release >= soft) or np.any(soft > hard):
+                raise ValueError("require 0 <= release < soft <= hard for each joint")
         if self.motion_guard == "step_reject":
             if any(v is not None for v in (self.velocity_rad_s, self.acceleration_rad_s2,
                                            self.max_consecutive_limited_ms)):
@@ -99,7 +103,7 @@ class Limits:
         return [name for name in required if getattr(self, name) is None]
 
     def missing(self):
-        required = ("torque_hard_nm", "torque_soft_nm")
+        required = ("torque_hard_nm", "torque_soft_nm") if self.joint_external_torque_protection_enabled else ()
         return [name for name in required if getattr(self, name) is None] + self.missing_motion()
 
 
@@ -193,28 +197,41 @@ class ShadowConfig:
     camera_max_age_ms: float = 100.0
     execution_lateness_ms: float = 10.0
     task_timeout_s: float = 180.0
+    camera_names: tuple = ("d455", "d405")
     limits: Limits = field(default_factory=Limits)
     goal: Goal = field(default_factory=Goal)
 
     def __post_init__(self):
+        from .camera_input import validate_camera_names
+        object.__setattr__(self, 'camera_names', validate_camera_names(self.camera_names))
         if self.schema_version != "readonly_controller_v1" or self.mode not in ("shadow", "replay"):
             raise ValueError("only the versioned replay/shadow modes are supported")
         if self.allow_motion is not False:
             raise ValueError("robot motion is prohibited in this implementation")
-        if self.query_hz != 50 or self.execute_hz != 100:
-            raise ValueError("v1 contract is 50 Hz queries / 100 Hz execution")
-        if type(self.action_chunk_len) is not int or not 2 <= self.action_chunk_len <= 100:
-            raise ValueError("action_chunk_len must be 2..100")
+        if type(self.query_hz) is not int or self.query_hz not in (50, 100):
+            raise ValueError("query_hz must be 50 or 100")
+        if type(self.execute_hz) is not int or self.execute_hz != 100:
+            raise ValueError("execution and action samples must remain at 100 Hz")
+        if type(self.action_chunk_len) is not int or not 2 <= self.action_chunk_len <= 200:
+            raise ValueError("action_chunk_len must be 2..200")
         if self.aggregation not in ("newest", "official", "recency"):
             raise ValueError("unknown aggregation strategy")
         for name in ("decay_ms", "max_prediction_age_ms", "feedback_max_age_ms", "force_max_age_ms",
                      "camera_max_age_ms", "execution_lateness_ms", "task_timeout_s"):
             if not math.isfinite(getattr(self, name)) or getattr(self, name) <= 0:
                 raise ValueError(f"{name} must be finite and positive")
-        if not math.isfinite(self.official_decay) or self.official_decay < 0:
-            raise ValueError("invalid official decay")
+        if not math.isfinite(self.official_decay):
+            raise ValueError("official decay must be finite; positive favors old, negative favors new")
         if not isinstance(self.limits, Limits) or not isinstance(self.goal, Goal):
             raise ValueError("limits/goal must be validated contracts")
+
+    @property
+    def query_period_ns(self):
+        return 1_000_000_000 // self.query_hz
+
+    def validate_query_model(self, model_kind):
+        if self.query_hz == 100 and model_kind not in ("act", "contact", "motion"):
+            raise ValueError("100 Hz queries are currently supported only for ACT, Contact and Motion")
 
     @classmethod
     def from_dict(cls, payload):
@@ -232,7 +249,9 @@ class ShadowConfig:
 
     def readiness(self):
         return {"motion_possible": False, "hardware_command_backend": "absent",
+                "required_camera_names": list(self.camera_names),
                 "limits_authority": self.limits.authority, "missing_limits": self.limits.missing(),
+                "joint_external_torque_protection_enabled": self.limits.joint_external_torque_protection_enabled,
                 "motion_guard": self.limits.motion_guard,
                 "host_velocity_guard_enabled": self.limits.velocity_rad_s is not None,
                 "controller_limits_readback_verified": False,

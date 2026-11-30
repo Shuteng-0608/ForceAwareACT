@@ -10,6 +10,8 @@ import time
 
 import numpy as np
 
+from force_aware_act.control.camera_input import camera_input_contract, prepare_camera_rgb
+
 
 def estimate_bias(rows, *, min_span_s=1.6, max_std_nm=.15):
     """Operator must confirm no contact separately; this verifies stationarity only."""
@@ -169,6 +171,7 @@ def main(argv=None):
     rows_log=(args.output/'feedback_samples.jsonl').open('w');prediction_log=(args.output/'predictions.jsonl').open('w')
     pipelines=[];worker_threads=[];process=None;shadow_monitor=None
     report={'schema_version':1,'commands_sent':False,'operator_confirmed_no_contact':True,
+            'camera_input':camera_input_contract(),
             'raw_rgb_no_jpeg':True,'clock_mapping':'fixed_epoch_offset_from_host_monotonic_receive_v1',
             'clock_offset_ns':clock.offset_ns,'input_timestamp_key':adapter.data_config.timestamp_key,
             'query_hz':args.query_hz,'seconds_requested':args.seconds,'errors':errors,'counts':counts,
@@ -245,7 +248,7 @@ def main(argv=None):
                 if not frames:continue
                 frame=frames.get_color_frame()
                 if not frame or frame.get_frame_number()==last[name]:continue
-                received=time.monotonic_ns();rgb=np.asanyarray(frame.get_data()).copy();available=time.monotonic_ns()
+                received=time.monotonic_ns();rgb=prepare_camera_rgb(name,np.asanyarray(frame.get_data()));available=time.monotonic_ns()
                 with lock:buffer.append_image(name,clock.map(received),rgb,available_ns=clock.map(available))
                 if shadow_monitor is not None:
                     shadow_monitor.publish('camera',name=name,received_ns=received)

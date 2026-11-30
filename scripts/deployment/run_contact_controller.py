@@ -13,6 +13,13 @@ import numpy as np
 
 from force_aware_act.control.command_session import SessionOptions
 from force_aware_act.control.goal_selection import DEFAULT_PROFILE, select_goal
+from force_aware_act.control.deployment_model import validate_action_horizon, manifest_camera_names, force_prediction_record
+from force_aware_act.control.camera_input import (
+    CAMERA_ROTATION_DEGREES, camera_input_contract, prepare_camera_rgb, save_input_snapshot,
+    save_run_camera_photos,
+)
+from force_aware_act.control.policy_input_recording import InputRecordingOptions, PolicyInputRecorder
+from force_aware_act.control.video_recording import VideoRecorder, video_plan
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECKPOINT_SHA256 = "a5999aa40c8a39111366fbbcd9ae99301e70b302a435cffd5b1f63bfc194a855"
@@ -34,10 +41,21 @@ def validate_checkpoint(path, policy_kind, manifest=None):
     return expected
 
 
-def parse_arguments(argv=None, *, policy_kind="contact"):
+def save_first_policy_input(output, observation, *, recording_enabled, camera_names=None):
+    """Use the same opt-in switch for startup and sequential RGB recording."""
+    if not recording_enabled:
+        return dict(status='disabled')
+    if observation is None:
+        return dict(status='no_prediction')
+    if camera_names is None:
+        return save_input_snapshot(output/'first_policy_input', observation)
+    return save_input_snapshot(output/'first_policy_input', observation, camera_names=camera_names)
+
+
+def parse_arguments(argv=None, *, policy_kind="contact", deployment=None):
     VALIDATED_CHECKPOINTS[policy_kind]
     parser = argparse.ArgumentParser(description=f"{policy_kind.upper()} controller; default is disabled preview")
-    parser.add_argument("--goal-id", required=True)
+    parser.add_argument("--goal-id", required=deployment is None)
     parser.add_argument("--controller-profile", type=Path, default=DEFAULT_PROFILE)
     parser.add_argument("--session-config", type=Path, default=ROOT/"configs/deployment/command_session.json")
     parser.add_argument("--enable-control", action="store_true",
@@ -53,20 +71,32 @@ def parse_arguments(argv=None, *, policy_kind="contact"):
     parser.add_argument("--sdk", type=Path)
     parser.add_argument("--robot-ip", default="192.168.1.190")
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--record-video", action="store_true", help="save camera RGB MP4s and frame timestamps")
     parser.add_argument("--seconds", type=float, default=5.)
     parser.add_argument("--hud", action="store_true", help="optional independent localhost force HUD")
     parser.add_argument("--hud-config", type=Path, default=None)
     parser.add_argument("--hud-port", type=int, default=8787)
     args = parser.parse_args(argv)
     try:
-        selected = select_goal(args.goal_id, args.controller_profile)
-        options = SessionOptions.read(args.session_config)
+        selected = deployment.selection if deployment else select_goal(args.goal_id, args.controller_profile)
+        options = deployment.options if deployment else SessionOptions.read(args.session_config)
+        args.deployment_snapshot = deployment.snapshot() if deployment else None
+        args.model_inference = json.loads(deployment.inference_json) if deployment else {
+            "contact_latent_mode": "zero", "deterministic_prior": True}
+        args.input_recording_options = InputRecordingOptions.from_dict(
+            json.loads(deployment.recording_json) if deployment else {})
+        args.input_recording_options.validate_duration(args.seconds)
         args.model_manifest_data = None
         if args.model_manifest:
             from force_aware_act.control.deployment_model import validate_manifest
-            args.model_manifest_data = validate_manifest(json.loads(args.model_manifest.read_text()))
+            args.model_manifest_data = validate_manifest(json.loads(deployment.model_manifest_json)
+                if deployment else json.loads(args.model_manifest.read_text()))
             if policy_kind == "act" and args.model_manifest_data["model_kind"] != "act":
                 raise ValueError("ACT entry requires an ACT checkpoint")
+            selected = replace(selected, config=replace(selected.config,
+                camera_names=manifest_camera_names(args.model_manifest_data)))
+        selected.config.validate_query_model(
+            args.model_manifest_data['model_kind'] if args.model_manifest_data else policy_kind)
         if args.ft_calibration or args.ft_library:
             options = replace(options,
                 ft_calibration_file=str(args.ft_calibration.resolve()) if args.ft_calibration else options.ft_calibration_file,
@@ -96,6 +126,11 @@ def parse_arguments(argv=None, *, policy_kind="contact"):
                 raise ValueError("initial preparation-only observation is limited to 5 seconds")
             if args.output.exists():
                 raise ValueError("output exists; each run needs a new directory")
+        if args.deployment_snapshot is not None:
+            args.deployment_snapshot['run'] = {
+                'seconds': args.seconds, 'prepare_only': args.prepare_only,
+                'enable_control': args.enable_control,
+                'output': str(args.output.resolve()) if args.output else None}
     except (ValueError, OSError, TypeError, KeyError) as exc:
         parser.error(str(exc))
     return args, selected, options
@@ -108,22 +143,28 @@ def with_model_horizon(selected, chunk_len):
         max_prediction_age_ms=min(selected.config.max_prediction_age_ms, chunk_len*10.)))
 
 
-def describe(selected, options, *, prepare_only=False, policy_kind="contact", manifest=None):
+def describe(selected, options, *, prepare_only=False, policy_kind="contact", manifest=None, input_recording=None):
     if manifest is not None:
         selected = with_model_horizon(selected, manifest['action_chunk_len'])
     return {"mode": "disabled_preview", "hardware_connected": False, "commands_sent": False,
+            "camera_input": camera_input_contract(selected.config.camera_names),
+            "input_recording": (input_recording or InputRecordingOptions()).plan(selected.config.camera_names),
             "model_kind": policy_kind, "checkpoint_sha256": manifest["checkpoint_sha256"] if manifest else VALIDATED_CHECKPOINTS[policy_kind],
             "model_manifest": manifest,
-            "policy_inputs": ["RGB d455", "RGB d405", "qpos_rad"] +
+            "policy_inputs": [f"RGB {name}" for name in selected.config.camera_names] + ["qpos_rad"] +
                              ([] if policy_kind == "act" else ["sensor_wrench_history" if manifest else "external_torque_history"]),
-            "external_torque_safety_enabled": True,
+            "external_torque_safety_enabled": selected.config.limits.joint_external_torque_protection_enabled,
+            "camera_snapshots": {"enabled": True, "camera_names": list(selected.config.camera_names),
+                                 "start": "camera_snapshots/start", "end": "camera_snapshots/end",
+                                 "start_timing": "before controller startup",
+                                 "end_timing": "after stop handling and SDK owner exit"},
             "requested_future_mode": "prepare_only" if prepare_only else "policy_targets",
             "goal_selection": selected.to_dict(), "session": asdict(options),
             "sequence": ["fresh stationary feedback", "right parameters packet", "parameter echo +250ms",
                          "pure right impedance mode packet", "mode and parameter echo +250ms",
                          ("5s or longer no-contact sensor tare in final mode" if options.ft_calibration_file else "2s no-contact software calibration in final mode"),
                          f"fresh observations and [{selected.config.action_chunk_len},7] prediction",
-                         "50Hz inference / 100Hz aggregation and guarded target submission",
+                         f"{selected.config.query_hz}Hz inference / 100Hz aggregation and guarded target submission",
                          ("protective fault: revoke targets and immediately request IDLE; confirm feedback and standstill"
                           if options.servo_off_on_fault else "protective fault: revoke targets / observe standstill / optional servo off"),
                          "normal completion or time limit: revoke targets / observe standstill / optional servo off"],
@@ -168,15 +209,17 @@ def _run_live_owned(args, selected, options, *, policy_kind="contact"):
     from force_aware_act.real_robot.checkpoint import read_checkpoint
     from force_aware_act.inference.real_robot import RealRobotPolicyAdapter, RealRobotObservationBuffer, ObservationUnavailableError
     from force_aware_act.inference.realtime_gc import StaticGraphGCGuard
+    from force_aware_act.control.query_timing import QuerySchedule
     from scripts.deployment.shadow_contact_readonly import ReceiveClock
 
     torch.set_num_threads(4)
     adapter = RealRobotPolicyAdapter.from_checkpoint(read_checkpoint(args.checkpoint), device="cuda")
     if adapter.model_kind != policy_kind:
         raise ValueError(f"{policy_kind} checkpoint required")
-    if (not 2 <= adapter.model.config.chunk_len <= 100 or adapter.data_config.action_rate_hz != 100
-            or tuple(adapter.data_config.camera_names) != ("d455", "d405")):
-        raise ValueError("checkpoint differs from the 100Hz/two-camera execution contract")
+    validate_action_horizon(adapter.model.config.chunk_len, policy_kind)
+    if (adapter.data_config.action_rate_hz != 100
+            or tuple(adapter.data_config.camera_names) != selected.config.camera_names):
+        raise ValueError("checkpoint differs from the 100Hz/selected-camera execution contract")
     if adapter.data_config.uses_wrench_sensor:
         from force_aware_act.control.deployment_model import adapter_contract
         contract = adapter_contract(adapter)
@@ -199,12 +242,17 @@ def _run_live_owned(args, selected, options, *, policy_kind="contact"):
     for name in adapter.data_config.camera_names:
         warm.append_image(name, anchor-1_000_000, np.zeros((480,640,3), dtype=np.uint8))
     for _ in range(5):
-        adapter.predict(warm, anchor)
+        adapter.predict(warm, anchor, contact_latent_mode=args.model_inference['contact_latent_mode'])
     torch.cuda.synchronize()
     args.output.mkdir(parents=True, exist_ok=False)
+    record_video = getattr(args, 'record_video', False)
     (args.output/"run_config.json").write_text(json.dumps({"goal": selected.to_dict(), "session": asdict(options),
         "model_kind": policy_kind, "checkpoint_sha256": checkpoint_sha256,
+        "camera_input": camera_input_contract(selected.config.camera_names),
+        "input_recording": args.input_recording_options.plan(selected.config.camera_names),
+        "video_recording": video_plan(record_video, selected.config.camera_names),
         "model_manifest": manifest, "transport_build": build, "seconds": args.seconds,
+        "deployment_configuration": args.deployment_snapshot, "model_inference": args.model_inference,
         "hud": {"enabled":args.hud,"port":args.hud_port,
                 "config_sha256":hashlib.sha256(args.hud_config.read_bytes()).hexdigest() if args.hud else None}}, indent=2)+"\n")
     buffer = RealRobotObservationBuffer(adapter.data_config, image_capacity=4)
@@ -213,16 +261,36 @@ def _run_live_owned(args, selected, options, *, policy_kind="contact"):
     errors, pipelines, threads = [], [], []
     gc_guard = StaticGraphGCGuard()
     monitor = None
+    video = None
+    video_report = dict(status='not_started' if record_video else 'disabled')
     hud, hud_channel, hud_report = None, None, None
     predictions, skips, latencies = 0, 0, []
+    schedule = None
+    prediction_deadline_misses = 0
     first_sensor_ns = None
+    run_photos = {'start': {'status': 'not_captured'}, 'end': {'status': 'not_captured'}}
+    control_report = None
+    first_policy_observation = None
+    input_recorder = PolicyInputRecorder(args.input_recording_options, camera_names=selected.config.camera_names)
 
-    def request_stop(*_):
+    stop_reason = None
+
+    def request_stop(*, reason='parent_stop'):
+        nonlocal stop_reason
+        if stop_reason is None:
+            stop_reason = reason
         done.set()
         if monitor is not None:
-            monitor.stop()
+            monitor.stop(stop_reason)
 
-    old_signals = {s: signal.signal(s, request_stop) for s in (signal.SIGINT, signal.SIGTERM)}
+    def operator_interrupt(*_):
+        nonlocal stop_reason
+        if stop_reason is None:
+            stop_reason = 'operator_interrupt'
+        if monitor is not None:
+            monitor.stop(stop_reason)
+
+    old_signals = {s: signal.signal(s, operator_interrupt) for s in (signal.SIGINT, signal.SIGTERM)}
 
     def guarded(fn):
         try:
@@ -245,6 +313,7 @@ def _run_live_owned(args, selected, options, *, policy_kind="contact"):
             received, available = clock.map(f["timestamp_ns"]), clock.map(time.monotonic_ns())
             with lock:
                 buffer.append_state(received, np.asarray(f["q_rad"]), available_ns=available)
+                input_recorder.note_state(received, available, f["q_rad"])
                 if adapter.data_config.uses_wrench_sensor:
                     sensor = item["record"]["sensor_ft"]
                     if not sensor["valid"] or sensor["source_ns"] != f["timestamp_ns"]:
@@ -266,7 +335,7 @@ def _run_live_owned(args, selected, options, *, policy_kind="contact"):
                 if not frame or last.get(name) == frame.get_frame_number():
                     continue
                 received = time.monotonic_ns()
-                rgb = np.asanyarray(frame.get_data()).copy()
+                rgb = prepare_camera_rgb(name, np.asanyarray(frame.get_data()))
                 available = time.monotonic_ns()
                 with lock:
                     buffer.append_image(name, clock.map(received), rgb, available_ns=clock.map(available))
@@ -274,9 +343,12 @@ def _run_live_owned(args, selected, options, *, policy_kind="contact"):
                     monitor.publish("camera", name=name, received_ns=received,
                                     available_ns=available, published_ns=time.monotonic_ns(),
                                     frame_number=frame.get_frame_number(),
+                                    image_rotation_degrees=CAMERA_ROTATION_DEGREES[name],
                                     device_timestamp_ms=frame.get_timestamp(),
                                     timestamp_domain=str(frame.get_frame_timestamp_domain()))
                 last[name] = frame.get_frame_number()
+                if video is not None:
+                    video.capture(name, rgb, received_ns=received, frame_number=last[name])
             time.sleep(.001)
 
     try:
@@ -293,7 +365,7 @@ def _run_live_owned(args, selected, options, *, policy_kind="contact"):
         gc_guard.start()
         serials = {"d455": "261822304024", "d405": "260322275961"}
         for name in adapter.data_config.camera_names:
-            if done.is_set():
+            if done.is_set() or stop_reason is not None:
                 break
             pipeline = rs.pipeline(); config = rs.config(); config.enable_device(serials[name])
             config.enable_stream(rs.stream.color, 640, 480, rs.format.rgb8, 30)
@@ -306,24 +378,38 @@ def _run_live_owned(args, selected, options, *, policy_kind="contact"):
             frame = pipeline.wait_for_frames(timeout_ms=1500).get_color_frame()
             if not frame or np.asanyarray(frame.get_data()).shape != (480,640,3):
                 raise RuntimeError(f"camera {name} has no valid RGB observation before robot startup")
-        if done.is_set():
+        if done.is_set() or stop_reason is not None:
+            return 1
+        run_photos['start'] = save_run_camera_photos(
+            args.output/'camera_snapshots/start', pipelines, phase='start',
+            reason='before_controller_startup', camera_names=selected.config.camera_names)
+        if run_photos['start']['status'] != 'saved':
+            raise RuntimeError('start camera photos were not saved: '+str(run_photos['start']['metadata']['errors']))
+        print('开始照片已保存：'+run_photos['start']['path'], flush=True)
+        if record_video and not done.is_set() and stop_reason is None:
+            video = VideoRecorder(args.output/'video', selected.config.camera_names)
+            video.start()
+            print(f'视频录制已开启：{video.directory}', flush=True)
+        if done.is_set() or stop_reason is not None:
             return 1
         monitor = CommandProcess(selected, options, args.transport, args.sdk, args.robot_ip, args.output/"controller",
                                  enable_control=True, operator_confirmed_no_contact=True, hud_channel=hud_channel)
+        schedule = QuerySchedule(monitor.origin_ns, selected.config)
         for fn in (receive_feedback, receive_cameras):
             thread = threading.Thread(target=guarded, args=(fn,), daemon=True); thread.start(); threads.append(thread)
         first_prediction_ns = None
         with (args.output/"predictions.jsonl").open("w", buffering=262144) as log:
-            while not done.is_set() and monitor.process.is_alive():
+            while not done.is_set() and stop_reason is None and monitor.process.is_alive():
                 now = time.monotonic_ns()
                 if first_prediction_ns is not None and now-first_prediction_ns >= args.seconds*1e9:
+                    request_stop(reason='run_duration_elapsed')
                     break
-                query_ns = monitor.origin_ns+(now-monitor.origin_ns)//20_000_000*20_000_000
                 if args.prepare_only:
                     if calibrated.is_set() and first_prediction_ns is None:
                         first_prediction_ns = now
                     done.wait(.02)
                     continue
+                query_ns = schedule.begin(now)
                 try:
                     with lock:
                         anchor_ns = clock.map(query_ns)
@@ -334,22 +420,36 @@ def _run_live_owned(args, selected, options, *, policy_kind="contact"):
                         snapshot = buffer.observation_at(anchor_ns)
                     inputs = adapter.prepare_snapshot(snapshot)
                     started = time.perf_counter_ns()
-                    result = adapter.predict_prepared(inputs, contact_latent_mode="zero")
+                    result = adapter.predict_prepared(inputs, contact_latent_mode=args.model_inference['contact_latent_mode'])
                     torch.cuda.synchronize()
                     completed = time.monotonic_ns()
                     elapsed = (time.perf_counter_ns()-started)/1e6
                     predictions += 1; latencies.append(elapsed)
+                    if input_recorder.enabled and first_policy_observation is None:
+                        first_policy_observation = snapshot
                     if first_prediction_ns is None:
                         first_prediction_ns = completed
                     metadata = {"query_id": predictions, "start_ns": query_ns, "observed_ns": query_ns,
                                 "available_ns": completed, "run_id": monitor.run_id}
                     monitor.publish("prediction", actions=result["pred_action"].tolist(), metadata=metadata)
+                    published = time.monotonic_ns()
+                    prediction_deadline_misses += published >= query_ns+schedule.period_ns
                     log.write(json.dumps({"metadata": metadata, "model_ms": elapsed,
-                                          "pred_action_rad": result["pred_action"].tolist()})+"\n")
+                                          "published_ns": published,
+                                          "anchor_to_publish_ms": (published-query_ns)/1e6,
+                                          "state_age_ms": (snapshot.anchor_ns-snapshot.state_timestamp_ns)/1e6,
+                                          "image_age_ms": [(snapshot.anchor_ns-t)/1e6 for t in snapshot.image_timestamps_ns],
+                                          "qpos_rad": snapshot.qpos.tolist(),
+                                          "pred_action_rad": result["pred_action"].tolist(),
+                                          "predicted_force": force_prediction_record(result)})+"\n")
+                    if input_recorder.due(query_ns):
+                        with lock:
+                            input_recorder.capture(snapshot, query_id=predictions,
+                                                   observed_monotonic_ns=query_ns)
                 except ObservationUnavailableError:
                     skips += 1
                 current = time.monotonic_ns()
-                next_query = monitor.origin_ns+((current-monitor.origin_ns)//20_000_000+1)*20_000_000
+                next_query = schedule.finish(current)
                 done.wait(max(0, (next_query-time.monotonic_ns())/1e9))
     except Exception as exc:
         errors.append({"worker": "main", "message": str(exc)})
@@ -362,6 +462,36 @@ def _run_live_owned(args, selected, options, *, policy_kind="contact"):
                 monitor.close()
             except Exception as exc:
                 errors.append({"stage": "stop", "message": str(exc)})
+        report_path = args.output/"controller/report.json"
+        control_report = json.loads(report_path.read_text()) if report_path.exists() else None
+        # No camera access or PNG encoding is allowed to precede the stop request
+        # and SDK owner's close/feedback confirmation. Receiver threads are joined.
+        if any(thread.is_alive() for thread in threads) or (monitor is not None and monitor.process.is_alive()):
+            run_photos['end'] = dict(status='skipped', reason='runtime_worker_still_running')
+        elif pipelines:
+            try:
+                reason = ((control_report or {}).get('stop') or {}).get('reason') or stop_reason or 'process_ended'
+                run_photos['end'] = save_run_camera_photos(
+                    args.output/'camera_snapshots/end', pipelines, phase='end', reason=reason,
+                    controller_state=(control_report or {}).get('state'),
+                    camera_names=selected.config.camera_names)
+                if run_photos['end']['status'] != 'saved':
+                    errors.append(dict(stage='end_camera_photos', detail=run_photos['end']))
+                else:
+                    print('结束照片已保存：'+run_photos['end']['path'], flush=True)
+            except Exception as exc:
+                run_photos['end'] = dict(status='failed', message=str(exc))
+                errors.append(dict(stage='end_camera_photos', message=str(exc)))
+        if video is not None:
+            try:
+                video_report = video.close()
+                if video_report['status'] == 'saved':
+                    print(f'视频已保存：{video.directory}', flush=True)
+                else:
+                    print(f"视频录制状态：{video_report['status']}，{video_report.get('error') or video.directory}", flush=True)
+            except Exception as exc:
+                video_report = dict(status='error', error=str(exc))
+                print(f'视频收尾失败：{exc}', flush=True)
         if hud is not None:
             # Give the independent renderer time to display the final state.
             time.sleep(.08)
@@ -371,16 +501,39 @@ def _run_live_owned(args, selected, options, *, policy_kind="contact"):
             pipeline.stop()
         for s, handler in old_signals.items():
             signal.signal(s, handler)
-        report_path = args.output/"controller/report.json"
-        control_report = json.loads(report_path.read_text()) if report_path.exists() else None
+        try:
+            input_snapshot = save_first_policy_input(args.output, first_policy_observation,
+                recording_enabled=input_recorder.enabled, camera_names=selected.config.camera_names)
+        except Exception as exc:
+            input_snapshot = dict(status='error', message=str(exc))
+            errors.append(dict(stage='first_policy_input_snapshot', message=str(exc)))
+        recording_report = dict(status='disabled')
+        if input_recorder.enabled:
+            try:
+                if monitor is not None and monitor.process.is_alive():
+                    raise RuntimeError('cannot encode recording while control worker is still running')
+                print(f'控制已结束，正在保存 {input_recorder.captured_count} 组相机输入……',flush=True)
+                recording_report = input_recorder.save(args.output/'policy_inputs',clock_offset_ns=clock.offset_ns)
+            except Exception as exc:
+                recording_report = dict(status='error',message=str(exc))
+                errors.append(dict(stage='policy_input_recording',message=str(exc)))
         report = {"model_kind": policy_kind, "checkpoint_sha256": checkpoint_sha256,
+                  "camera_input": camera_input_contract(selected.config.camera_names), "first_policy_input_snapshot": input_snapshot,
+                  "input_recording": recording_report, "camera_snapshots": run_photos, "video_recording": video_report,
                   "checkpoint": str(args.checkpoint.resolve()), "model_manifest": manifest,
+                  "deployment_configuration": args.deployment_snapshot, "model_inference": args.model_inference,
                   "predictions": predictions, "prepare_only": args.prepare_only,
+                  "query_hz": selected.config.query_hz, "execute_hz": selected.config.execute_hz,
+                  "query_schedule": schedule.report() if schedule else None,
+                  "prediction_deadline_misses": prediction_deadline_misses,
                   "skipped_observations": skips, "errors": errors,
                   "model_ms_p99": float(np.percentile(latencies, 99)) if latencies else None,
                   "realtime_gc": gc_guard.snapshot(),
                   "hud": hud_report,
-                  "controller": control_report, "clock_offset_ns": clock.offset_ns}
+                  "controller": control_report, "clock_offset_ns": clock.offset_ns,
+                  "stop_request_reason": stop_reason,
+                  "task_result": {"source": "operator", "status": "unmarked"}
+                    if selected.config.goal.kind == "disabled" else None}
         (args.output/"report.json").write_text(json.dumps(report, indent=2)+"\n")
     return int(bool(errors) or not control_report
                or control_report["state"] not in ("STOPPED_HOLDING_LAST_TARGET", "SERVO_OFF_CONFIRMED")
@@ -389,14 +542,18 @@ def _run_live_owned(args, selected, options, *, policy_kind="contact"):
                or (predictions == 0 and not args.prepare_only) or control_report["calibration"] is None)
 
 
-def main(argv=None, *, policy_kind="contact"):
-    args, selected, options = parse_arguments(argv, policy_kind=policy_kind)
+def main(argv=None, *, policy_kind="contact", deployment=None):
+    args, selected, options = parse_arguments(argv, policy_kind=policy_kind, deployment=deployment)
     if args.model_manifest_data:
         policy_kind = args.model_manifest_data["model_kind"]
     if not args.enable_control:
         preview = describe(selected, options, prepare_only=args.prepare_only, policy_kind=policy_kind,
-                           manifest=args.model_manifest_data)
+                           manifest=args.model_manifest_data, input_recording=args.input_recording_options)
         preview['hud'] = {'requested':args.hud,'started':False,'url':f'http://127.0.0.1:{args.hud_port}'}
+        preview['video_recording'] = dict(video_plan(args.record_video, selected.config.camera_names), started=False)
+        preview['model_inference'] = args.model_inference
+        if args.deployment_snapshot:
+            preview['deployment_configuration'] = args.deployment_snapshot
         print(json.dumps(preview, indent=2))
         return 0
     print(f'日志目录：{args.output.resolve()}', flush=True)

@@ -1,0 +1,258 @@
+{
+  "schema_version": "robot_deployment_session_v1",
+  "name": "wipe_whiteboard_60_dual",
+  "robot": {
+    "_comments": {
+      "ip": "机械臂控制器IP；不是部署PC地址。",
+      "sdk": "厂家SDK动态库路径。",
+      "transport": "已构建的控制传输库路径；必须与SDK指纹匹配。"
+    },
+    "ip": "192.168.1.190",
+    "sdk": "/home/shutiao/TJ_FX_ROBOT_CONTRL_SDK/DEMO_C++/libMarvinSDK.so",
+    "transport": "../../../build/right_arm_sensor_control_protective_sdk20261026.so"
+  },
+  "controller": {
+    "_comments": {
+      "right_joint_stiffness": "J1..J7 七关节阻抗刚度，单位N·m/度，必须为7个正数。",
+      "right_joint_damping": "J1..J7 七关节阻尼比，必须为7个正数。",
+      "velocity_ratio_percent": "控制器内部速度比例，整数1..100（%）；主机不另外计算速度限幅。",
+      "acceleration_ratio_percent": "控制器内部加速度比例，整数1..100（%）；与速度比例独立。"
+    },
+    "right_joint_stiffness": [
+      12.0,
+      12.0,
+      12.0,
+      10.0,
+      9.0,
+      9.0,
+      9.0
+    ],
+    "right_joint_damping": [
+      0.3,
+      0.3,
+      0.3,
+      0.2,
+      0.2,
+      0.2,
+      0.2
+    ],
+    "velocity_ratio_percent": 10,
+    "acceleration_ratio_percent": 30
+  },
+  "execution": {
+    "_comments": {
+      "aggregation": "可选 recency / official / newest。仅修改此字段即可选择策略；下面两种 decay 分别只对对应模式生效。",
+      "aggregation_recency": "recency：同一执行时刻，对不同轮预测取相应动作，按预测年龄 age_ms 加权 exp(-age_ms / decay_ms) 后归一化；越新的预测权重越大。",
+      "aggregation_official": "official：候选按观测时间从旧到新排序，权重 exp(-official_decay * i)，i 从0开始，再归一化；正衰减系数偏重旧预测。对应官方 ACT 的权重方向，整体异步执行链路仍有差别。",
+      "aggregation_newest": "newest：只取最新且已完成、有效、覆盖当前执行时刻的预测；不进行多轮加权平均。",
+      "decay_ms": "仅 recency 生效，单位 ms，必须 >0。越小越依赖新预测；越大旧预测参与更多，也可能增加滞后。80ms 是时间常数，不是80ms硬截断。",
+      "official_decay": "仅official生效，无量纲有限数；正值偏重旧预测，0平均，负值偏重新预测。",
+      "max_prediction_age_ms": "可选字符串action_horizon或正数毫秒值。action_horizon按所选checkpoint自动取chunk_len×10ms：10/20/50/100/200步分别为100/200/500/1000/2000ms；数值模式取该数值与模型窗口的较小值。达到有效期即剔除，图像/关节/力数据的超时规则独立保持原值。",
+      "query_hz": "ACT/Contact/Motion可选50/100Hz，使用--query-hz覆盖；执行保持100Hz。",
+      "execute_hz": "当前实现固定100Hz（每10ms执行）；仅修改JSON为其他值会报错。只融合对应同一执行时刻的动作，错过的时刻不补发。",
+      "feedback_max_age_ms": "实际关节状态允许的最大年龄，单位ms。",
+      "force_max_age_ms": "关节外力估计允许的最大年龄，单位ms；传感器还要求同帧实际关节角做补偿。",
+      "camera_max_age_ms": "相机数据最大允许年龄，单位ms；不是要求相机达到100Hz。",
+      "execution_lateness_ms": "100Hz逻辑执行时刻允许的最大调度迟到，单位ms。目标仍需在SDK提交期限内发送。",
+      "task_timeout_s": "执行监督器的任务超时，单位s；与 run.seconds 的本次运行时长同时有效，任一结束条件可提前终止。"
+    },
+    "query_hz": 50,
+    "execute_hz": 100,
+    "aggregation": "official",
+    "decay_ms": 80,
+    "official_decay": 0.05,
+    "max_prediction_age_ms": "action_horizon",
+    "feedback_max_age_ms": 20,
+    "force_max_age_ms": 20,
+    "camera_max_age_ms": 100,
+    "execution_lateness_ms": 10,
+    "task_timeout_s": 180
+  },
+  "limits": {
+    "_comments": {
+      "motion_guard": "此公共入口目前只接受 step_reject：超限直接拒绝并触发保护，不裁剪动作后继续执行。",
+      "torque_soft_nm": "软件校零后的 estimated_joint_disturbance 绝对值，J1..J7，单位N·m；达到软阈值开始计时。",
+      "torque_release_nm": "J1..J7 软保护的滞回释放阈值，单位N·m；降到该值或以下才清除计时。当前按soft的95%设置，修改soft时需相应调整。",
+      "torque_hard_nm": "任一关节绝对值达到硬阈值，立即触发保护。要求0<=release<soft<=hard；soft==hard时先执行硬保护，不等待软计时。",
+      "torque_soft_duration_ms": "软保护计时达到此持续时间则触发，单位ms。落到release以上、soft以下时计时不会清除。",
+      "raw_torque_hard_nm": "null表示未启用未校零关节外力估计的独立硬保护；启用时需7轴正阈值，单位N·m。",
+      "internal_torque_hard_nm": "null表示未启用机械臂内部实际关节力矩的独立硬保护；不是末端六维力。",
+      "joint_min_rad_and_joint_max_rad": "J1..J7绝对关节角范围，单位rad；与采集桥接backup guard一致：joint_model基础下限减0.0201、基础上限加0.0201（扩展0.02＋容差0.0001）。目标或实际反馈越界即触发保护，不裁剪动作。",
+      "first_action_error_rad": "首条目标与当前实际关节角的每关节最大绝对误差，单位rad；首条不做后续单步跳变检查。",
+      "following_error_rad": "后续新目标/已提交目标与当前实际反馈的每关节最大绝对误差，单位rad。",
+      "max_command_step_rad": "后续目标相对上一个成功提交目标的每关节最大跳变，单位rad；busy/过期未提交的目标不推进此参考。",
+      "velocity_rad_s_acceleration_rad_s2_max_consecutive_limited_ms": "step_reject模式必须保持这三项为null；速度/加速度由controller里的百分比交给控制器处理。",
+      "joint_external_torque_protection_enabled": "true启用关节外力矩软/硬保护；false关闭校零后及原始estimated_joint_disturbance的阈值保护，包括停止后的外力矩升级检查。默认true，下一次启动生效。阈值保留，读取/校零/记录不受影响；六维力传感器保护、内部关节力矩独立保护（若配置）、位置/跳变/数据超时仍生效。",
+      "joint_limit_source": "2026-11-11按tianji_io_teleop_bridge/config/bridge_both_test.yaml与include/tianji_io_teleop_bridge/joint_model.hpp设置；teleop_soft_limits_enabled=false，因此不扣除0.005rad软限位余量。此处只设置部署软件检查范围，不修改控制器自身限位。"
+    },
+    "authority": "operator_reviewed",
+    "motion_guard": "step_reject",
+    "torque_soft_nm": [
+      17.5,
+      6.5,
+      5.0,
+      11.0,
+      5.0,
+      6.5,
+      5.0
+    ],
+    "torque_release_nm": [
+      16.625,
+      6.175,
+      4.75,
+      10.45,
+      4.75,
+      6.175,
+      4.75
+    ],
+    "torque_hard_nm": [
+      20.0,
+      6.75,
+      5.5,
+      12.0,
+      5.0,
+      7.0,
+      5.0
+    ],
+    "torque_soft_duration_ms": 100.0,
+    "raw_torque_hard_nm": null,
+    "internal_torque_hard_nm": null,
+    "joint_min_rad": [
+      -3.1268,
+      -1.6961,
+      -0.0201,
+      -2.5508,
+      -3.1268,
+      -1.0673,
+      -1.5909
+    ],
+    "joint_max_rad": [
+      1.5909,
+      0.0201,
+      3.1268,
+      0.1201,
+      3.1268,
+      1.0673,
+      1.5909
+    ],
+    "following_error_rad": [
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.1,
+      0.1
+    ],
+    "first_action_error_rad": [
+      0.05,
+      0.05,
+      0.05,
+      0.05,
+      0.05,
+      0.05,
+      0.05
+    ],
+    "max_command_step_rad": [
+      0.05,
+      0.05,
+      0.05,
+      0.05,
+      0.05,
+      0.05,
+      0.05
+    ],
+    "velocity_rad_s": null,
+    "acceleration_rad_s2": null,
+    "max_consecutive_limited_ms": null,
+    "joint_external_torque_protection_enabled": false
+  },
+  "session": {
+    "_comments": {
+      "allow_hardware": "true允许在显式 --enable-control 和本次无接触确认同时满足时连接并控制；false拒绝实机启动。无 --enable-control 时始终只预览。",
+      "stop_policy": "当前支持 cease_targets：停止后撤销后续目标；不自动撤退、不主动卸力。",
+      "servo_off_on_fault": "当前入口要求true：保护触发后立即请求IDLE（下使能），随后确认控制器状态与静止。",
+      "servo_off_after_standstill": "当前入口要求true：正常到达或运行时间结束，确认静止后请求下使能。",
+      "expected_sdk_version_and_sha256": "当前已核对SDK的版本和文件指纹；换SDK应重新核验并构建匹配传输库。",
+      "ft_calibration_file": "启动时读取的最新独立标定结果；本入口不执行重力补偿标定，也不覆盖此文件。",
+      "ft_compensation_library": "只进行同帧重力/重力矩及固定偏置扣除、软件去皮的补偿库路径。",
+      "ft_tare_window_s": "任务开始前静止、无接触时的软件去皮采样时长，至少5秒；去皮偏置在本次任务中固定。",
+      "calibration_window_s": "关节外力估计的软件校零窗口，至少2秒；与独立的传感器重力标定不是同一件事。",
+      "calibration_std_nm": "关节外力估计校零窗口各轴允许的标准差，单位N·m。",
+      "stationary_dwell_ms": "连续静止确认窗口，至少500ms；不是保护触发后请求IDLE前的等待时间。",
+      "stationary_velocity_rad_s": "判断静止时各关节实际速度绝对值上限，单位rad/s。",
+      "stationary_range_rad": "静止窗口各关节位置变化范围上限，单位rad。",
+      "ft_force_hard_n": "补偿并去皮后的传感器Fx/Fy/Fz绝对值硬阈值，顺序固定，单位N。",
+      "ft_torque_hard_nm": "同一传感器Tx/Ty/Tz绝对值硬阈值，顺序固定，单位N·m；与关节外力矩阈值独立。",
+      "startup_timeout_s": "启动状态机总准备超时，单位s；含参数回读、模式切换和连续5秒FT去皮等待。2026-11-17根据f60214记录将15s调整为30s，去皮静止与稳定性判据独立生效。",
+      "packet_settle_ms": "模式/参数提交后的回读等待时间，单位ms。",
+      "transition_timeout_s": "模式切换/参数确认的超时，单位s。",
+      "stop_observe_timeout_s": "停止行为的反馈确认超时，单位s；超时不会宣称已确认停止。",
+      "sdk_busy_timeout_ms": "SDK忙状态持续过久的保护门槛，单位ms。"
+    },
+    "schema_version": "right_command_session_v1",
+    "allow_hardware": false,
+    "stop_policy": "cease_targets",
+    "servo_off_after_standstill": true,
+    "servo_off_on_fault": true,
+    "startup_timeout_s": 30.0,
+    "packet_settle_ms": 250.0,
+    "transition_timeout_s": 2.0,
+    "calibration_window_s": 2.0,
+    "stationary_dwell_ms": 500.0,
+    "stationary_velocity_rad_s": 0.01,
+    "stationary_range_rad": 0.005,
+    "calibration_std_nm": 0.15,
+    "stop_observe_timeout_s": 2.0,
+    "sdk_busy_timeout_ms": 100.0,
+    "expected_sdk_version": 100343014,
+    "expected_sdk_sha256": "ac80fb5e30963bbede64bc5d0e6d866cb33e2b753de632acfb62e85ae1256492",
+    "ft_calibration_file": "/home/shutiao/tianji_ws/src/tianji_io_teleop_bridge/config/right_ft_calibration_current.yaml",
+    "ft_compensation_library": "../../../build/ft_compensation.so",
+    "ft_tare_window_s": 5.0,
+    "ft_force_hard_n": [
+      20.0,
+      20.0,
+      60.0
+    ],
+    "ft_torque_hard_nm": [
+      2.0,
+      1.5,
+      1.0
+    ]
+  },
+  "hud": {
+    "_comments": {
+      "enabled": "true启用独立HUD；false关闭显示。只影响显示，不关闭受力保护。预览模式不启动HUD。",
+      "config": "HUD显示坐标映射、范围、平滑等配置文件；不用于改变模型力输入或保护阈值。",
+      "port": "本机浏览器访问端口，例如8787对应 http://127.0.0.1:8787。"
+    },
+    "enabled": true,
+    "config": "../force_hud_sensor.json",
+    "port": 8787
+  },
+  "run": {
+    "_comments": {
+      "seconds": "不传 --seconds 时的默认模型运行时长，单位s；命令行可覆盖，不包含前面的模型初始化/校零等待。",
+      "max_seconds": "本配置允许的模型运行时长上限；当前程序最多180秒，prepare-only入口最多3秒观察。",
+      "reports_dir": "自动生成时间戳日志目录的根目录；无需每次手动设置输出路径。"
+    },
+    "seconds": 60.0,
+    "max_seconds": 180.0,
+    "reports_dir": "../../../reports/wipe_whiteboard"
+  },
+  "_comments": {
+    "usage": "白板擦拭60条数据；ACT/Contact seed0/1共用，通过--model选择。",
+    "editing": "_comments仅为说明；参数在下一次启动时生效。路径相对于本文件。",
+    "baseline": "初版设备参数参考现有HTP执行配置；擦拭适用性待只读与实机审核。",
+    "force_review": "60条示教Fx/Fy/Fz绝对峰值8.923/11.599/37.825N，Tx/Ty/Tz为1.238/0.801/0.143Nm。2026-11-17用户指定末端传感器力矩硬阈值[2.0,1.5,1.0]Nm；力阈值[20,20,60]N。",
+    "calibration": "需使用本次工具和开机标定得到的参数；只读联调同样需要当前静止、无接触去皮确认。"
+  },
+  "task_id": "wipe_whiteboard",
+  "completion": {
+    "mode": "manual",
+    "_comments": {
+      "mode": "manual：操作员按Ctrl+C停止；静止和下使能确认后可输入y/n记录是否完成；--seconds到时自动结束，--goal-id不适用于本任务。"
+    }
+  }
+}

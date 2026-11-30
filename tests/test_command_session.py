@@ -72,8 +72,10 @@ class JournalTransport:
                 "joint_damping_ratio": b["joint_damping_ratio"]}
 
 
-def prepared_session(*, servo_off=False, centered_goal=False):
+def prepared_session(*, servo_off=False, centered_goal=False, joint_external_torque_protection_enabled=True):
     selected = select_goal("x13y07")
+    selected = replace(selected, config=replace(selected.config,limits=replace(selected.config.limits,
+        joint_external_torque_protection_enabled=joint_external_torque_protection_enabled)))
     q = (np.array(selected.config.limits.joint_min_rad)+selected.config.limits.joint_max_rad)/2
     if centered_goal:
         pose = right_flange_pose(q, 0)
@@ -232,6 +234,18 @@ def test_protective_idle_submission_failure_never_claims_confirmation(raises):
 def test_protective_setting_requires_an_explicit_boolean():
     with pytest.raises(ValueError, match='JSON booleans'):
         SessionOptions(servo_off_on_fault=1)
+
+
+@pytest.mark.parametrize('enabled', [False,True])
+def test_joint_switch_also_controls_post_stop_torque_escalation(enabled):
+    session,transport,start=prepared_session(joint_external_torque_protection_enabled=enabled)
+    session.options=replace(session.options,servo_off_on_fault=True)
+    session.stop('operator_stop',start+10_000_000)
+    now=start+20_000_000
+    row=transport.row(now);row['external_raw_nm']=[100.]*7
+    session.feedback(row,now)
+    assert ('hard_torque_after_stop' in session.stop_request)==enabled
+    assert session.packet_counts['servo_off']==int(enabled)
 
 
 def test_preview_and_discard_do_not_advance_submitted_reference():

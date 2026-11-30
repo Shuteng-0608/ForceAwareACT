@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 import numpy as np
 
 from .contracts import PERIOD_NS, Limits, ShadowConfig, timestamp, vector
@@ -33,6 +34,9 @@ The caller skips missed ticks instead of issuing a burst of old proposals.
         if not run_id:
             raise ValueError("run_id is required")
         self.run_id, self.config = run_id, config
+        # A 2 s horizon at 100 Hz can retain 200 predictions. Keep a bounded
+        # buffer sized for the configured rate/window plus two boundary slots.
+        self.buffer_capacity = max(128, math.ceil(config.max_prediction_age_ms * config.query_hz / 1000) + 2)
         self.chunks = []
         self.seen_ids = set()
         self.last_tick = None
@@ -63,7 +67,7 @@ The caller skips missed ticks instead of issuing a burst of old proposals.
         self.chunks.append(Chunk(query_id, start_ns, observed_ns, available_ns, arr.copy()))
         cutoff = now_ns - int(self.config.max_prediction_age_ms * 1e6)
         self.chunks = [c for c in self.chunks if c.observed_ns >= cutoff]
-        if len(self.chunks) > 128:
+        if len(self.chunks) > self.buffer_capacity:
             raise ValueError("prediction buffer overflow")
 
     def sample(self, tick_ns, *, now_ns=None):
@@ -88,8 +92,17 @@ The caller skips missed ticks instead of issuing a burst of old proposals.
         if self.config.aggregation == "newest":
             weights = np.zeros(len(candidates)); weights[-1] = 1
         else:
-            logw = (-self.config.official_decay * np.arange(len(candidates))
-                    if self.config.aggregation == "official" else -ages / self.config.decay_ms)
+            if self.config.aggregation == "official":
+                rank = np.arange(len(candidates), dtype=float)
+                # Anchor at the highest-weight end before multiplying. Negative
+                # coefficients favor newer predictions; shifting every logit by
+                # the same constant preserves weights and avoids positive inf.
+                if self.config.official_decay < 0:
+                    rank -= len(candidates) - 1
+                with np.errstate(over="ignore"):
+                    logw = -self.config.official_decay * rank
+            else:
+                logw = -ages / self.config.decay_ms
             weights = np.exp(logw - logw.max()); weights /= weights.sum()
         proposed = np.sum(np.stack([c.actions[i] for c, i in zip(candidates, indices)]) * weights[:, None], axis=0)
         return {"tick_ns": tick_ns, "action_rad": proposed.tolist(),

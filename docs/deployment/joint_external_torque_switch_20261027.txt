@@ -1,0 +1,48 @@
+关节外力矩保护开关（2026-10-27）
+
+新PC配置：
+/home/shutiao/tianji_deployment/ForceAwareACT/configs/deployment/sessions/collection_stiffness.json
+低刚度会话：同目录 low_stiffness.json。
+
+在 limits 对象中修改已有字段：
+"joint_external_torque_protection_enabled": true
+
+true：启用；false：关闭。默认true，旧配置未写此字段也默认true。
+只能使用JSON布尔值，不接受0/1或字符串。下一次启动任务时读取，不在运动中热切换。
+
+关闭范围：
+软件校零后的estimated_joint_disturbance软阈值/持续时间和硬阈值检查；
+原始关节外力矩的可选硬阈值（当前未设置）；
+停止后继续观察时的关节外力矩硬阈值升级检查。
+
+保持生效：
+六维力传感器Fx/Fy/Fz与Tx/Ty/Tz的阈值及停止后检查；
+关节位置范围、首动作/后续反馈误差、单步跳变；
+反馈/图像/预测超时，SDK/模式/参数/工具上下文检查；
+内部实际关节力矩的独立保护（若另行配置，目前阈值为null）；
+故障立即请求IDLE/下使能、正常结束后的停止与下使能流程。
+
+阈值数值保留，重新开启开关即可恢复。
+关节外力矩仍照常采集、校零、记录；模型输入、归一化、图像处理及动作张量形状不变。
+实际开关状态记录在运行配置/报告的goal_selection.config.limits中，
+预览external_torque_safety_enabled与readiness中也会明确显示。
+这是部署程序中的开关，不改厂家控制器配置。
+
+实现涉及：contracts.py（严格布尔开关与配置记录），supervision.py（运行中阈值），
+command_session.py（停止后的阈值），run_contact_controller.py（真实状态预览）。
+没有新增模型或改变权重；所有共用同一会话配置的模型使用同一开关。
+
+本机与新PC相关测试均181 passed；验证开关同时影响软/硬阈值与停止后的升级检查，
+关闭时六维力六轴、内部关节力矩、位置与数据新鲜度保护仍工作。
+修正了一个既有进程测试的启动时序：先提供短暂新鲜输入，再停止输入检查超时，
+避免单个启动帧先过期造成从未进入就绪态。未修改生产进程的时序或超时门槛。
+
+新PC开/关两种无设备预览记录：outputs/joint_torque_switch_20261027/verification.json。
+实际公共配置仍保持true，未替操作人员关闭。
+本轮没有连接SDK或发送任何机械臂运动控制指令。
+
+无硬件测试：
+PYTHONPATH=src:. PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q \
+ tests/test_shadow_controller.py tests/test_command_session.py tests/test_sensor_ft_deployment.py \
+ tests/test_deployment_config.py tests/test_act_chunk_deployment.py \
+ tests/test_sensor55_act_deployment.py tests/test_operator_profile_config.py

@@ -91,7 +91,8 @@ class RealRobotObservationBuffer:
                             ("image_capacity", image_capacity)):
             if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
                 raise ValueError(f"{name} must be a positive integer")
-        if state_capacity < config.history_intervals * config.max_samples_per_interval:
+        history_capacity = getattr(config, 'history_sample_capacity', config.max_samples_per_interval)
+        if state_capacity < config.history_intervals * history_capacity:
             raise ValueError("state_capacity cannot truncate a full configured history window")
         self.config = config
         self._states: deque[_StateMessage] = deque(maxlen=state_capacity)
@@ -292,8 +293,9 @@ class RealRobotPolicyAdapter:
 
     def _validate_model_contract(self) -> None:
         config = self.model.config
-        if config.q_dim != 7 or config.action_dim != 7 or config.num_cameras != 2:
-            raise ValueError("real-robot model requires seven joints/actions and two cameras")
+        if (config.q_dim != 7 or config.action_dim != 7
+                or config.num_cameras != len(self.data_config.camera_names)):
+            raise ValueError("real-robot model requires seven joints/actions and matching camera count")
         dimensions = {"qpos": 7, "action": 7}
         if self.model_kind != "act":
             dimensions["force"] = self.data_config.force_dim
@@ -308,8 +310,14 @@ class RealRobotPolicyAdapter:
             nominal_history_samples = round(self.data_config.history_duration_s * self.data_config.torque_rate_hz)
             if config.online_force_window_len != nominal_history_samples:
                 raise ValueError("model nominal history sample count differs from the data contract")
-            if config.max_force_samples_per_interval != self.data_config.max_samples_per_interval:
+            if config.max_force_samples_per_interval != self.data_config.future_force_sample_capacity:
                 raise ValueError("model interval capacity differs from the data contract")
+            if round(config.future_force_interval_s * 1e9) != self.data_config.future_force_period_ns:
+                raise ValueError("model future interval duration differs from the data contract")
+            if config.online_force_sample_capacity != self.data_config.history_sample_capacity:
+                raise ValueError("model online capacity differs from the data contract")
+            if round(config.online_force_interval_s * 1e9) != self.data_config.history_period_ns:
+                raise ValueError("model history interval duration differs from the data contract")
         for prefix, dimension in dimensions.items():
             for suffix in ("mean", "std"):
                 values = np.asarray(self.normalization.get(f"{prefix}_{suffix}"), dtype=np.float64)
@@ -421,18 +429,22 @@ class RealRobotPolicyAdapter:
                         + prediction.new_tensor(self.normalization[f"{prefix}_mean"]))
             if key == "pred_force_highrate":
                 # The shared head reserves capacity for irregular input bursts.
-                # Only the first three fixed future slots have supervision in
-                # this 300/100 Hz profile; extra head channels are not estimates.
-                physical = physical[:, :, :self.data_config.samples_per_action]
+                # Only nominal slots are supervised: 3 per 10ms or 15 per 50ms.
+                physical = physical[:, :, :self.data_config.samples_per_future_force_interval]
             if not torch.isfinite(physical).all():
                 raise FloatingPointError(f"{key} contains non-finite predictions")
             result[key] = physical.squeeze(0).cpu().numpy()
+            if key == "pred_force" and self.data_config.future_force_interval_ms is not None:
+                result["pred_force_timestamps_ns"] = (int(anchor_ns)
+                    + np.arange(1, physical.shape[1] + 1, dtype=np.int64)
+                    * self.data_config.future_force_period_ns)
             if key == "pred_force_highrate":
-                count = physical.shape[1] * self.data_config.samples_per_action
+                n = self.data_config.samples_per_future_force_interval
+                count = physical.shape[1] * n
                 offsets = np.rint(np.arange(1, count + 1, dtype=np.float64)
                                   * (1e9 / self.data_config.torque_rate_hz)).astype(np.int64)
                 result["pred_force_highrate_timestamps_ns"] = (
-                    int(anchor_ns) + offsets.reshape(physical.shape[1], self.data_config.samples_per_action)
+                    int(anchor_ns) + offsets.reshape(physical.shape[1], n)
                 )
         return result
 

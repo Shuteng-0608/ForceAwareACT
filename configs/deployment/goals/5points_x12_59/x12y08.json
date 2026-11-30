@@ -1,0 +1,30 @@
+{
+  "goal_id": "x12y08",
+  "kind": "sphere",
+  "verified": false,
+  "target_q_rad": null,
+  "tolerance_q_rad": null,
+  "frame_id": "marvin_m6_ccs40_right_base",
+  "entrance_m": null,
+  "insertion_axis": null,
+  "target_quaternion_xyzw": null,
+  "depth_min_m": null,
+  "depth_max_m": null,
+  "lateral_tolerance_m": null,
+  "angle_tolerance_rad": null,
+  "max_joint_velocity_rad_s": 0.01,
+  "dwell_ms": 500.0,
+  "max_sample_gap_ms": 20.0,
+  "pose_max_age_ms": 20.0,
+  "progress_timeout_s": null,
+  "progress_epsilon": 0.01,
+  "provenance": "2026-11-02: 5points_x12_59_v3. Equal-episode median of flange FK over each training episode last 0.5s; 8 train episodes per hole. Native log_ns and measured Joint1_R..Joint7_R; fixed M6 CCS4 FK. Independent audit in recording last 5s: 12/12 episodes meet radius 4mm and dwell 500ms. Coarse flange completion sphere, not a calibrated peg-tip or exact depth label. --goal-id selects monitoring only; no model goal input or Cartesian action translation. Update 2026-11-02: operator approved using the same deepest-position method as x14y08. Current center is the coordinate-wise median of the 8 training recordings deepest measured flange FK positions in the final 5s, selected along fixed common insertion axis in base [0.9999655421176901, -0.001130247147075412, 0.008224178904954997]. Original last-0.5s center and occupancy audit above are historical. Radius 4mm and dwell 500ms retained. Current center mm [508.5633206816357, -315.1224038904677, 283.35376421519084]. This update only receives configuration parsing and sync checks; no additional replay or live test. Source: build/five_point_deepest_goals_update_20261102/statistics.json.",
+  "target_position_m": [
+    0.5085633206816357,
+    -0.3151224038904677,
+    0.2833537642151908
+  ],
+  "radius_m": 0.004,
+  "coarse_completion_accepted": true,
+  "pose_source": "m6_ccs40_right_flange_fk"
+}

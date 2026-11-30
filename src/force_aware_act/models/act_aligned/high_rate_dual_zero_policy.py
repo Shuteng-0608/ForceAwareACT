@@ -117,9 +117,9 @@ class ACTAlignedHighRateDualZeroPolicy(nn.Module):
             "policy_memory": policy_memory,
             "decoder_hidden": decoder_hidden,
             "pred_action": self.action_head(decoder_hidden),
-            "pred_force": self.force_head(decoder_hidden[:, :self.config.force_prediction_len]),
+            "pred_force": self.force_head(decoder_hidden[:, :self.config.force_action_steps:self.config.force_action_stride]),
             "pred_force_highrate": self.high_rate_force_head(
-                decoder_hidden[:, :self.config.force_prediction_len]
+                decoder_hidden[:, :self.config.force_action_steps:self.config.force_action_stride]
             ).reshape(
                 batch_size,
                 self.config.force_prediction_len,
@@ -156,6 +156,7 @@ class ACTAlignedHighRateDualZeroPolicy(nn.Module):
             relative_time,
             sample_padding_mask,
             interval_padding_mask,
+            sample_capacity=self.config.online_force_sample_capacity,
         )
         online_force = self.online_force_encoder(
             interval_tokens,

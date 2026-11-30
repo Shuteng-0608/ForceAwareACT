@@ -1,4 +1,5 @@
 """Offline goal mapping, CLI validation and normal occupancy; no SDK or fault injection."""
+from dataclasses import replace
 import hashlib
 import json
 from pathlib import Path
@@ -22,7 +23,8 @@ def test_each_hole_maps_to_its_original_fk_goal_and_common_limits(hole):
     selected = select_goal(hole)
     original = ShadowConfig.read(ROOT / f"configs/deployment/goals/{hole}.json")
     base = ShadowConfig.read(DEFAULT_PROFILE / "base.json")
-    assert selected.config.goal == original.goal
+    # The legacy shadow profile retains 3 mm while two standalone goals use 4 mm.
+    assert selected.config.goal == replace(original.goal, radius_m=.003)
     assert selected.config.limits == base.limits
     snapshot = json.loads(json.dumps(selected.to_dict()))
     assert snapshot["goal_id"] == hole and snapshot["locked_for_run"]

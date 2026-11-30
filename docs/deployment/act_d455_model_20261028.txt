@@ -1,0 +1,72 @@
+ACT D455-only deployment integration — 2026-10-28
+
+Entry/model
+  Deployment root on new PC: /home/shutiao/tianji_deployment/ForceAwareACT
+  Conda environment: tianji
+  CLI model name: act_d455_chunk100
+  Registry: configs/deployment/models/registry.json
+  Model manifest: configs/deployment/models/act_sensor55_d455_ah100_seed0.json
+  Original checkpoint is retained at the training run path; no weights modified/copied.
+  SHA256: 4aceb8013b52a8cdc0c9e51485fcaf61f54b0ba8e3f131f1f19a392f88193d75
+  Checkpoint: best.pt, global_step=15750 (best action checkpoint, not last.pt).
+
+Contract
+  D455 RGB, original color order and orientation, 480x640.
+  Uses checkpoint ImageNet preprocessing and qpos/action normalization unchanged.
+  Images [batch=1,cameras=1,channels=3,height=480,width=640]; actual qpos [1,7].
+  Model returns 100x7 absolute joint targets (rad), 100Hz action samples, 1s horizon.
+  No force/history input to ACT. Compensated/tared FT still feeds protection/HUD.
+  Required cameras derive from checkpoint manifest. Only D455 is started, buffered,
+  checked for readiness/timeout, and optionally recorded for this model.
+  Original dual-camera models retain D455 + rotated D405 and both freshness checks.
+  Shared execution.camera_names override is prohibited; --model selects cameras.
+  Existing public controller/session settings and old model registrations preserved.
+
+Goal
+  Explicit --goal-id x14y08 selects current sensor55 flange completion sphere.
+  Center [508.424017,-314.891371,226.706469]mm in marvin_m6_ccs40_right_base.
+  Radius 4mm, continuous occupancy 500ms. Goal ID is completion monitoring only.
+
+Verification (no robot/camera connection; no motor commands)
+  Local related suite: 240 passed; new PC tianji related suite: 213 passed.
+  Strict weights loaded on RTX4090; exact run normalization/data config checked.
+  Synthetic observation warmup + 80 predictions: output [100,7], finite.
+  Model P99 4.5163ms; synthetic preprocessing + model P99 5.4647ms.
+  These timings do not validate live USB acquisition or sustained real-time frequency.
+  Disabled preview passed with live-dispatch function blocked.
+  Tests include no-D405 command readiness using an offline journal transport,
+  D455 timeout rejection, original dual-camera readiness, and sensor protective stop.
+  New PC report: reports/act_d455_integration_20261028_182252_062721/verification.json
+
+Implementation
+  RealRobotDataConfig permits one/two distinct camera names.
+  RealRobotPolicyAdapter matches model camera count to data contract.
+  ShadowConfig carries validated camera_names (legacy default is the original pair).
+  ShadowController uses required camera identities for readiness/freshness.
+  manifest_camera_names / camera_input_contract pin camera identity and order.
+  Input snapshots/PolicyInputRecorder support the selected one/two camera layout.
+  Shared control and sensor-readonly entries derive cameras from model config.
+
+Run on new PC only after manually confirming stationary/no contact/no external force:
+  cd /home/shutiao/tianji_deployment/ForceAwareACT
+  conda activate tianji
+  export PYTHONPATH=src:.
+  python scripts/deployment/run_robot.py \
+    --config configs/deployment/sessions/collection_stiffness.json \
+    --model act_d455_chunk100 \
+    --goal-id x14y08 \
+    --enable-control \
+    --operator-confirmed-no-contact \
+    --seconds 3
+
+  Reports receive timestamps automatically. HUD http://127.0.0.1:8787
+  Omitting --enable-control prints a disabled preview with no hardware connection.
+
+Local tests:
+  PYTHONPATH=src:. PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 OMP_NUM_THREADS=1 \
+  /home/stw/miniconda3/envs/forceact/bin/python -m pytest -q \
+    tests/test_d455_deployment.py tests/test_deployment_camera_input.py \
+    tests/test_policy_input_recording.py tests/test_act_chunk_deployment.py \
+    tests/test_deployment_config.py tests/test_real_robot_inference.py \
+    tests/test_shadow_controller.py tests/test_shadow_sensor_readonly.py \
+    tests/test_query_timing.py tests/test_command_session.py tests/test_sensor_ft_deployment.py

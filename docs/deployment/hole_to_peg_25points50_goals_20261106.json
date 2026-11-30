@@ -1,0 +1,1260 @@
+{
+  "task_id": "hole_to_peg_25points50",
+  "dataset": "/home/stw/Downloads/hole-to-peg-25points-50-hdf5_raw_v3",
+  "source_scope": "all 50 successful demonstrations, not held-out evaluation",
+  "fk_model_sha256": "ce20b1a80974c3ed58cdac4973152625096c8ad93a779e5fd4108c26ce19bd52",
+  "method": "native FK -> final 1s coordinate median per episode -> equal-episode median per peg; final 5s occupancy audit",
+  "goal_count": 25,
+  "episode_count": 50,
+  "descriptive_coverage_passed": 50,
+  "min_continuous_inside_ms": 1859.758005,
+  "min_inter_goal_distance_mm": 21.469083226803768,
+  "grid_check": {
+    "origin_mm": [
+      504.85691049676353,
+      -315.0246130032319,
+      220.33504120205504
+    ],
+    "x_step_mm": [
+      0.08594787925890736,
+      -0.6003696447590688,
+      -24.923141694242382
+    ],
+    "y_step_mm": [
+      24.792513431369464,
+      -0.08867536465015963,
+      0.9714646049361323
+    ],
+    "x_spacing_mm": 24.930519903515457,
+    "y_spacing_mm": 24.81169742366642,
+    "residual_rms_mm": 1.342973637670416,
+    "used_to_generate_goals": false
+  },
+  "goals": [
+    {
+      "goal_id": "x12y06",
+      "center_mm": [
+        454.438101203705,
+        -313.4075295861131,
+        268.57739693666736
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 2.3570500390217894,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_144557_0_x12y06",
+          "source_mcap_sha256": "c34582c7ade99263dc86b67faed6df53e9d8ab88b34bfdddf7b4cc52d529a743",
+          "terminal_center_mm": [
+            455.60915339680105,
+            -313.5261763959327,
+            268.5183976385551
+          ],
+          "terminal_cloud_p95_mm": 1.0973481132802132,
+          "terminal_cloud_max_mm": 1.171776431800247,
+          "source_tail_start_ns": 1793774756941318776,
+          "source_tail_end_ns": 1793774761941228165,
+          "terminal_window_start_ns": 1793774760941228165,
+          "longest_continuous_inside_ms": 2273.518184,
+          "first_reached_ns": 1793774760167848189,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 9.186791
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_144729_0_x12y06",
+          "source_mcap_sha256": "45e7b4edc545dfcfe10678ba17fce37f59b49babd9eee6ffaa2f811ebd64e752",
+          "terminal_center_mm": [
+            453.26704901060896,
+            -313.2888827762936,
+            268.6363962347796
+          ],
+          "terminal_cloud_p95_mm": 0.8324796175409039,
+          "terminal_cloud_max_mm": 0.8758373607521848,
+          "source_tail_start_ns": 1793774844212654040,
+          "source_tail_end_ns": 1793774849211483610,
+          "terminal_window_start_ns": 1793774848211483610,
+          "longest_continuous_inside_ms": 3654.874434,
+          "first_reached_ns": 1793774846059444222,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 7.105195
+        }
+      ]
+    },
+    {
+      "goal_id": "x12y07",
+      "center_mm": [
+        480.59699655779116,
+        -313.8155613666999,
+        268.71014928317516
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 0.7137216922164602,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_145024_0_x12y07",
+          "source_mcap_sha256": "c5e119ea9ab1dbf4d11e5c3db65d67884dbe1b085e0c88db54e5ca78ab40c054",
+          "terminal_center_mm": [
+            480.3467262478642,
+            -314.0666703538467,
+            268.6694219946791
+          ],
+          "terminal_cloud_p95_mm": 2.0444384347781583,
+          "terminal_cloud_max_mm": 2.1337538167613084,
+          "source_tail_start_ns": 1793775027855811632,
+          "source_tail_end_ns": 1793775032852501940,
+          "terminal_window_start_ns": 1793775031852501940,
+          "longest_continuous_inside_ms": 3160.041654,
+          "first_reached_ns": 1793775030193253360,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 7.848643
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_145207_0_x12y07",
+          "source_mcap_sha256": "03c5e65c68b8b58c46728b09188fa709fc403214b043a73645e7f5d7ae619fbd",
+          "terminal_center_mm": [
+            480.8472668677182,
+            -313.56445237955313,
+            268.75087657167126
+          ],
+          "terminal_cloud_p95_mm": 1.278641040263294,
+          "terminal_cloud_max_mm": 1.2845005577113195,
+          "source_tail_start_ns": 1793775121004198841,
+          "source_tail_end_ns": 1793775126003833942,
+          "terminal_window_start_ns": 1793775125003833942,
+          "longest_continuous_inside_ms": 2193.117242,
+          "first_reached_ns": 1793775124313907200,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.678201
+        }
+      ]
+    },
+    {
+      "goal_id": "x12y08",
+      "center_mm": [
+        503.85165232721556,
+        -313.9559029155761,
+        270.26266209952746
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 2.7807174575404754,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_145426_0_x12y08",
+          "source_mcap_sha256": "9aadb6dcbd98183e1f4ad1e79f7230306a80558131e84d73f9e95efff5384153",
+          "terminal_center_mm": [
+            505.195672567725,
+            -313.82765832501275,
+            269.9306074161398
+          ],
+          "terminal_cloud_p95_mm": 0.7536393003485582,
+          "terminal_cloud_max_mm": 0.7571267669634401,
+          "source_tail_start_ns": 1793775268676447278,
+          "source_tail_end_ns": 1793775273673180627,
+          "terminal_window_start_ns": 1793775272673180627,
+          "longest_continuous_inside_ms": 2940.115368,
+          "first_reached_ns": 1793775271233561254,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.789908
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_145711_0_x12y08",
+          "source_mcap_sha256": "b2ca56c2104bd0eea4248d1d88b3d0ff2db1f4f339f2d0828744d2ec4743a87e",
+          "terminal_center_mm": [
+            502.50763208670605,
+            -314.08414750613935,
+            270.59471678291516
+          ],
+          "terminal_cloud_p95_mm": 2.9647634745618725,
+          "terminal_cloud_max_mm": 2.965670568432027,
+          "source_tail_start_ns": 1793775433836016433,
+          "source_tail_end_ns": 1793775438835861031,
+          "terminal_window_start_ns": 1793775437835861031,
+          "longest_continuous_inside_ms": 3403.053834,
+          "first_reached_ns": 1793775435899440321,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 7.376732
+        }
+      ]
+    },
+    {
+      "goal_id": "x12y09",
+      "center_mm": [
+        527.9849938476989,
+        -315.02718457640344,
+        271.43650765874463
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 4.713326450617196,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_145930_0_x12y09",
+          "source_mcap_sha256": "9509d998ab9dc28f62a83d929ea2e609cd1d55f512333ef3075ce30588bc60a2",
+          "terminal_center_mm": [
+            525.6326426057943,
+            -314.9419764754341,
+            271.5507213696618
+          ],
+          "terminal_cloud_p95_mm": 2.5178191701379884,
+          "terminal_cloud_max_mm": 3.3505441518606585,
+          "source_tail_start_ns": 1793775571798167217,
+          "source_tail_end_ns": 1793775576795274269,
+          "terminal_window_start_ns": 1793775575795274269,
+          "longest_continuous_inside_ms": 4760.317496,
+          "first_reached_ns": 1793775572538025899,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.843281
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_150101_0_x12y09",
+          "source_mcap_sha256": "ad02e43be2fef345c4265d3279c99d54ef8e6d43cde58ff296a3293d3957ece4",
+          "terminal_center_mm": [
+            530.3373450896033,
+            -315.1123926773728,
+            271.3222939478274
+          ],
+          "terminal_cloud_p95_mm": 2.579856606939971,
+          "terminal_cloud_max_mm": 2.7857589256691693,
+          "source_tail_start_ns": 1793775656483785728,
+          "source_tail_end_ns": 1793775661483350955,
+          "terminal_window_start_ns": 1793775660483350955,
+          "longest_continuous_inside_ms": 2426.986254,
+          "first_reached_ns": 1793775659557068151,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 8.046681
+        }
+      ]
+    },
+    {
+      "goal_id": "x12y10",
+      "center_mm": [
+        553.5988128504325,
+        -313.97094523565397,
+        272.3932665670144
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 2.5798858178386235,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_150432_0_x12y10",
+          "source_mcap_sha256": "4338ac1a602bccd57e8074c4537dc69a9ceb755f77f44a6e504c52b624972401",
+          "terminal_center_mm": [
+            552.387552803071,
+            -314.3975028831993,
+            272.51512869918656
+          ],
+          "terminal_cloud_p95_mm": 2.8022747552155893,
+          "terminal_cloud_max_mm": 3.019067680877591,
+          "source_tail_start_ns": 1793775877966909979,
+          "source_tail_end_ns": 1793775882966607746,
+          "terminal_window_start_ns": 1793775881966607746,
+          "longest_continuous_inside_ms": 3872.674292,
+          "first_reached_ns": 1793775879596821458,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 8.341552
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_150603_0_x12y10",
+          "source_mcap_sha256": "37a7599e07a0b827d166afa6801286eb87b0c0e2f3720fa77fbde5452715da3c",
+          "terminal_center_mm": [
+            554.810072897794,
+            -313.5443875881086,
+            272.2714044348422
+          ],
+          "terminal_cloud_p95_mm": 0.779312161367841,
+          "terminal_cloud_max_mm": 0.7999928567422521,
+          "source_tail_start_ns": 1793775961401731415,
+          "source_tail_end_ns": 1793775966401616096,
+          "terminal_window_start_ns": 1793775965401616096,
+          "longest_continuous_inside_ms": 3372.961287,
+          "first_reached_ns": 1793775963532152721,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 9.537369
+        }
+      ]
+    },
+    {
+      "goal_id": "x13y06",
+      "center_mm": [
+        454.0515248933774,
+        -313.3214295848169,
+        242.90796554835265
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 0.6793528818014302,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_144233_0_x13y06",
+          "source_mcap_sha256": "2ecadb421714add41d75df5bb18116465711f2b3067c4fa97eb8d88447891c91",
+          "terminal_center_mm": [
+            454.14975700515646,
+            -313.0405827216435,
+            242.7440888380974
+          ],
+          "terminal_cloud_p95_mm": 2.2349684940286045,
+          "terminal_cloud_max_mm": 2.3272798028947568,
+          "source_tail_start_ns": 1793774542661071771,
+          "source_tail_end_ns": 1793774547657575915,
+          "terminal_window_start_ns": 1793774546657575915,
+          "longest_continuous_inside_ms": 2586.739154,
+          "first_reached_ns": 1793774545570933261,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 7.762311
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_144334_0_x13y06",
+          "source_mcap_sha256": "c085c6c0d0969dae9afbdb38d41b5813481d2843ac60777ceb7f4b66e6ed0626",
+          "terminal_center_mm": [
+            453.9532927815984,
+            -313.6022764479903,
+            243.07184225860786
+          ],
+          "terminal_cloud_p95_mm": 2.047783810725627,
+          "terminal_cloud_max_mm": 2.126606428192192,
+          "source_tail_start_ns": 1793774606451921792,
+          "source_tail_end_ns": 1793774611448853513,
+          "terminal_window_start_ns": 1793774610448853513,
+          "longest_continuous_inside_ms": 2423.592467,
+          "first_reached_ns": 1793774609528642001,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 7.06407
+        }
+      ]
+    },
+    {
+      "goal_id": "x13y07",
+      "center_mm": [
+        480.6444729534038,
+        -314.27708290117073,
+        244.120981167317
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 2.489658544672249,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_143820_0_x13y07",
+          "source_mcap_sha256": "a5f99cbf34332b7a9e996e28a81d02f58288d702cbefa15174e057e3c0573ed2",
+          "terminal_center_mm": [
+            479.96637505461234,
+            -313.261820121118,
+            243.87803128697345
+          ],
+          "terminal_cloud_p95_mm": 1.7056978751470278,
+          "terminal_cloud_max_mm": 1.73795681904631,
+          "source_tail_start_ns": 1793774293536565508,
+          "source_tail_end_ns": 1793774298536447605,
+          "terminal_window_start_ns": 1793774297536447605,
+          "longest_continuous_inside_ms": 2886.556516,
+          "first_reached_ns": 1793774296150370667,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 7.149819
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_143945_0_x13y07",
+          "source_mcap_sha256": "e2b1b90a8855feae1cbf1311f273d7fe28db397c233fb833d3591ef91c1a1650",
+          "terminal_center_mm": [
+            481.3225708521953,
+            -315.29234568122354,
+            244.36393104766057
+          ],
+          "terminal_cloud_p95_mm": 0.7803790597186102,
+          "terminal_cloud_max_mm": 0.8991823948152748,
+          "source_tail_start_ns": 1793774379021354932,
+          "source_tail_end_ns": 1793774384018213446,
+          "terminal_window_start_ns": 1793774383018213446,
+          "longest_continuous_inside_ms": 2353.094805,
+          "first_reached_ns": 1793774382168210225,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 8.230137
+        }
+      ]
+    },
+    {
+      "goal_id": "x13y08",
+      "center_mm": [
+        504.8690781246627,
+        -314.12762138589187,
+        244.51049171572933
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 2.6601053957514127,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_143423_0_x13y08",
+          "source_mcap_sha256": "231c233f17c1dee5cc32ed8bc090516985ce2df2984ba9602e4d21622730256e",
+          "terminal_center_mm": [
+            506.0745567294694,
+            -314.66388974133736,
+            244.6786516498027
+          ],
+          "terminal_cloud_p95_mm": 0.9444609295480669,
+          "terminal_cloud_max_mm": 0.9798145135561805,
+          "source_tail_start_ns": 1793774056429697033,
+          "source_tail_end_ns": 1793774061429679463,
+          "terminal_window_start_ns": 1793774060429679463,
+          "longest_continuous_inside_ms": 2850.303012,
+          "first_reached_ns": 1793774059079754323,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 7.038029
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_143550_0_x13y08",
+          "source_mcap_sha256": "8a58fb95df4fe6c0513414d385405d917d3367d0780aa6f8f68ddbf913da710a",
+          "terminal_center_mm": [
+            503.663599519856,
+            -313.59135303044644,
+            244.34233178165596
+          ],
+          "terminal_cloud_p95_mm": 0.724473081085623,
+          "terminal_cloud_max_mm": 0.9241342750253664,
+          "source_tail_start_ns": 1793774142651447221,
+          "source_tail_end_ns": 1793774147651067198,
+          "terminal_window_start_ns": 1793774146651067198,
+          "longest_continuous_inside_ms": 3390.087303,
+          "first_reached_ns": 1793774144763911356,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 7.208152
+        }
+      ]
+    },
+    {
+      "goal_id": "x13y09",
+      "center_mm": [
+        529.0993379053255,
+        -314.80414305532764,
+        246.03481663452828
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 3.443483885945322,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_143046_0_x13y09",
+          "source_mcap_sha256": "ee4fc23a4bce17a05af4f0bc09b6d342e5a716eea1ee1e5e8d27efbd8b6d8256",
+          "terminal_center_mm": [
+            527.5354043822729,
+            -314.0923510930163,
+            246.14371776424127
+          ],
+          "terminal_cloud_p95_mm": 3.718298719588303,
+          "terminal_cloud_max_mm": 3.7225092738071757,
+          "source_tail_start_ns": 1793773843658747655,
+          "source_tail_end_ns": 1793773848656064371,
+          "terminal_window_start_ns": 1793773847656064371,
+          "longest_continuous_inside_ms": 3370.266573,
+          "first_reached_ns": 1793773845785888839,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 7.073111
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_143203_0_x13y09",
+          "source_mcap_sha256": "90e33c90571b4d2bd2c30cde8b9e805f024fd57de6fc4973e499d854a46a212f",
+          "terminal_center_mm": [
+            530.6632714283779,
+            -315.515935017639,
+            245.92591550481532
+          ],
+          "terminal_cloud_p95_mm": 2.8927356097258463,
+          "terminal_cloud_max_mm": 3.0016813942088927,
+          "source_tail_start_ns": 1793773914854289246,
+          "source_tail_end_ns": 1793773919850834265,
+          "terminal_window_start_ns": 1793773918850834265,
+          "longest_continuous_inside_ms": 2622.80087,
+          "first_reached_ns": 1793773917730369281,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.164291
+        }
+      ]
+    },
+    {
+      "goal_id": "x13y10",
+      "center_mm": [
+        555.8736761977148,
+        -314.65451242695383,
+        246.8754803944413
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 0.5544888496834931,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_142636_0_x13y10",
+          "source_mcap_sha256": "788c204b5ea1236750d717f7ba99171b5b2ca4a83fa87f92bc8df3380d501389",
+          "terminal_center_mm": [
+            555.9214702625931,
+            -314.8999761118409,
+            246.75578169824993
+          ],
+          "terminal_cloud_p95_mm": 0.9703556449311147,
+          "terminal_cloud_max_mm": 1.1480512849919133,
+          "source_tail_start_ns": 1793773601925423439,
+          "source_tail_end_ns": 1793773606924647295,
+          "terminal_window_start_ns": 1793773605924647295,
+          "longest_continuous_inside_ms": 3082.423673,
+          "first_reached_ns": 1793773604344629382,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 7.62698
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_142814_0_x13y10",
+          "source_mcap_sha256": "b8c043ac2de7c520d2f7f6b70a010018d6a5356c70d14d58f979ee6a11506c83",
+          "terminal_center_mm": [
+            555.8258821328363,
+            -314.40904874206683,
+            246.9951790906327
+          ],
+          "terminal_cloud_p95_mm": 0.49059429448690534,
+          "terminal_cloud_max_mm": 0.505054370565825,
+          "source_tail_start_ns": 1793773697670019839,
+          "source_tail_end_ns": 1793773702666938727,
+          "terminal_window_start_ns": 1793773701666938727,
+          "longest_continuous_inside_ms": 3063.584889,
+          "first_reached_ns": 1793773700106440756,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 7.180444
+        }
+      ]
+    },
+    {
+      "goal_id": "x14y06",
+      "center_mm": [
+        456.13098323432735,
+        -314.9900721833118,
+        218.8024421100112
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 0.7857331443330784,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_162103_0_x14y06",
+          "source_mcap_sha256": "521a065cf723be26d50a93a3dede6f540fd5d1170943e6ef3d093e9beaabc6dc",
+          "terminal_center_mm": [
+            456.36968240731426,
+            -315.2640139347864,
+            218.65303406089657
+          ],
+          "terminal_cloud_p95_mm": 0.693904894130637,
+          "terminal_cloud_max_mm": 0.6979950389129058,
+          "source_tail_start_ns": 1793694059623017786,
+          "source_tail_end_ns": 1793694064620114671,
+          "terminal_window_start_ns": 1793694063620114671,
+          "longest_continuous_inside_ms": 4997.096885,
+          "first_reached_ns": 1793694060123267700,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 7.171694
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_162220_0_x14y06",
+          "source_mcap_sha256": "cb6facce6bfe755df17ee26be592f47244308b79909f12192b819bd7ed496de2",
+          "terminal_center_mm": [
+            455.89228406134043,
+            -314.7161304318371,
+            218.95185015912585
+          ],
+          "terminal_cloud_p95_mm": 1.0797103708466635,
+          "terminal_cloud_max_mm": 1.2248473152252763,
+          "source_tail_start_ns": 1793694139988815199,
+          "source_tail_end_ns": 1793694144985545298,
+          "terminal_window_start_ns": 1793694143985545298,
+          "longest_continuous_inside_ms": 3540.511331,
+          "first_reached_ns": 1793694141948023178,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 7.995932
+        }
+      ]
+    },
+    {
+      "goal_id": "x14y07",
+      "center_mm": [
+        480.40372796284066,
+        -315.0887414270354,
+        219.62878354422912
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 2.436893303801006,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_162517_0_x14y07",
+          "source_mcap_sha256": "eca3bb33a464f63181feaa017ebfeb489330bdba922ef12409d4b1b627f6262d",
+          "terminal_center_mm": [
+            481.5208147689638,
+            -315.4147120554527,
+            219.98999326242944
+          ],
+          "terminal_cloud_p95_mm": 0.22101147727579978,
+          "terminal_cloud_max_mm": 0.3013252367489238,
+          "source_tail_start_ns": 1793694317320971984,
+          "source_tail_end_ns": 1793694322320736500,
+          "terminal_window_start_ns": 1793694321320736500,
+          "longest_continuous_inside_ms": 3099.413608,
+          "first_reached_ns": 1793694319724413352,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.893156
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_162654_0_x14y07",
+          "source_mcap_sha256": "f68aecabe904f2489ddbb7145fb8aebcfba3ad4b523f6bb859df4985818aded3",
+          "terminal_center_mm": [
+            479.2866411567175,
+            -314.7627707986181,
+            219.26757382602884
+          ],
+          "terminal_cloud_p95_mm": 1.521777532873286,
+          "terminal_cloud_max_mm": 1.7326527682859623,
+          "source_tail_start_ns": 1793694412769501013,
+          "source_tail_end_ns": 1793694417769171530,
+          "terminal_window_start_ns": 1793694416769171530,
+          "longest_continuous_inside_ms": 3773.638145,
+          "first_reached_ns": 1793694414499317668,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.59041
+        }
+      ]
+    },
+    {
+      "goal_id": "x14y08",
+      "center_mm": [
+        506.0143979340768,
+        -315.35384033557705,
+        221.00769134867477
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 1.8081276371617225,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_163109_0_x14y08",
+          "source_mcap_sha256": "4ac7e1d854bf800a72713a330a2d3cededc7fdcaa495909626157234c80fbd0c",
+          "terminal_center_mm": [
+            505.5077547110901,
+            -314.62014565656307,
+            220.85823851111306
+          ],
+          "terminal_cloud_p95_mm": 1.473490334762249,
+          "terminal_cloud_max_mm": 1.4803880541261047,
+          "source_tail_start_ns": 1793694666467787988,
+          "source_tail_end_ns": 1793694671467339590,
+          "terminal_window_start_ns": 1793694670467339590,
+          "longest_continuous_inside_ms": 3030.239552,
+          "first_reached_ns": 1793694668940496118,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.621035
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_163231_0_x14y08",
+          "source_mcap_sha256": "739c953c8187ff78adf71c3966463fe183934907622f429868ecd6dc84101f91",
+          "terminal_center_mm": [
+            506.5210411570634,
+            -316.0875350145911,
+            221.1571441862365
+          ],
+          "terminal_cloud_p95_mm": 0.3272500164314122,
+          "terminal_cloud_max_mm": 0.48563653348392505,
+          "source_tail_start_ns": 1793694758718780750,
+          "source_tail_end_ns": 1793694763715806220,
+          "terminal_window_start_ns": 1793694762715806220,
+          "longest_continuous_inside_ms": 4997.02547,
+          "first_reached_ns": 1793694759221930125,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.562702
+        }
+      ]
+    },
+    {
+      "goal_id": "x14y09",
+      "center_mm": [
+        529.4789518648779,
+        -314.61158349196546,
+        221.55327694408763
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 1.8796851326796409,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_163804_0_x14y09",
+          "source_mcap_sha256": "d67ba575b3c842358ac89dd1f0ea7b5fcc198d39c7af50dee522867b61a2e366",
+          "terminal_center_mm": [
+            529.0190426639581,
+            -313.8361967623134,
+            221.28763998149952
+          ],
+          "terminal_cloud_p95_mm": 2.782286734627774,
+          "terminal_cloud_max_mm": 2.835859259182326,
+          "source_tail_start_ns": 1793695093574307158,
+          "source_tail_end_ns": 1793695098571349377,
+          "terminal_window_start_ns": 1793695097571349377,
+          "longest_continuous_inside_ms": 3330.064914,
+          "first_reached_ns": 1793695095742153078,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 10.177277
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_164030_0_x14y09",
+          "source_mcap_sha256": "1fa843cefb9d638dcd48c005a820c7e2a8b44619bc83a4a010281ac5190e17aa",
+          "terminal_center_mm": [
+            529.9388610657977,
+            -315.3869702216175,
+            221.81891390667573
+          ],
+          "terminal_cloud_p95_mm": 1.5208840614497985,
+          "terminal_cloud_max_mm": 1.5804733110906022,
+          "source_tail_start_ns": 1793695229220496546,
+          "source_tail_end_ns": 1793695234215767956,
+          "terminal_window_start_ns": 1793695233215767956,
+          "longest_continuous_inside_ms": 3889.082067,
+          "first_reached_ns": 1793695230829242647,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 9.356247
+        }
+      ]
+    },
+    {
+      "goal_id": "x14y10",
+      "center_mm": [
+        554.8925651930251,
+        -314.88673835754867,
+        221.55855557034616
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 3.0448390262527885,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_142039_0_x14y10",
+          "source_mcap_sha256": "ea37c2f3b22d35a7abd6e810a569c8151d60183ed961f0dc9afd8fbd00d2bf6f",
+          "terminal_center_mm": [
+            556.1574818538694,
+            -315.49572552013865,
+            222.14752216606038
+          ],
+          "terminal_cloud_p95_mm": 1.1156038366316414,
+          "terminal_cloud_max_mm": 1.119035704481675,
+          "source_tail_start_ns": 1793773247872869967,
+          "source_tail_end_ns": 1793773252868752328,
+          "terminal_window_start_ns": 1793773251868752328,
+          "longest_continuous_inside_ms": 4995.882361,
+          "first_reached_ns": 1793773248375823303,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.915614
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261104_142214_0_x14y10",
+          "source_mcap_sha256": "b544abb5e0d919813f0266b71fcfaa24ca81abf3fad3c37f02dd3cdec324955a",
+          "terminal_center_mm": [
+            553.6276485321808,
+            -314.27775119495874,
+            220.96958897463193
+          ],
+          "terminal_cloud_p95_mm": 1.728947179990738,
+          "terminal_cloud_max_mm": 1.8816513089146596,
+          "source_tail_start_ns": 1793773344198054059,
+          "source_tail_end_ns": 1793773349197529079,
+          "terminal_window_start_ns": 1793773348197529079,
+          "longest_continuous_inside_ms": 3870.214659,
+          "first_reached_ns": 1793773345827533419,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.241664
+        }
+      ]
+    },
+    {
+      "goal_id": "x15y06",
+      "center_mm": [
+        457.0408290212998,
+        -315.30488860999685,
+        193.87918463062942
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 0.7335370437277621,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_161508_0_x15y06",
+          "source_mcap_sha256": "f50dc1e8dc66fc71f3ce21dc6fd1cd3976d5a24ba5c6eec20d4345d925ec3ff0",
+          "terminal_center_mm": [
+            457.0639955955602,
+            -315.0217399541805,
+            194.11115294134584
+          ],
+          "terminal_cloud_p95_mm": 0.961240649803923,
+          "terminal_cloud_max_mm": 1.0309770279367814,
+          "source_tail_start_ns": 1793693702544249290,
+          "source_tail_end_ns": 1793693707543863141,
+          "terminal_window_start_ns": 1793693706543863141,
+          "longest_continuous_inside_ms": 3703.112817,
+          "first_reached_ns": 1793693704341218361,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 7.541522
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_161630_0_x15y06",
+          "source_mcap_sha256": "688c272808cc0180d0927a3359ad349649dce2004881924a0c0caff8848ee014",
+          "terminal_center_mm": [
+            457.01766244703947,
+            -315.5880372658133,
+            193.64721631991304
+          ],
+          "terminal_cloud_p95_mm": 0.839986812297197,
+          "terminal_cloud_max_mm": 0.9476138124821682,
+          "source_tail_start_ns": 1793693786045187614,
+          "source_tail_end_ns": 1793693791042485413,
+          "terminal_window_start_ns": 1793693790042485413,
+          "longest_continuous_inside_ms": 2288.858099,
+          "first_reached_ns": 1793693789255411915,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.484245
+        }
+      ]
+    },
+    {
+      "goal_id": "x15y07",
+      "center_mm": [
+        481.6466868929973,
+        -315.251717665686,
+        194.60232942982594
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 1.8686272873999894,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_161031_0_x15y07",
+          "source_mcap_sha256": "01767d91588aabeda758eceb0cf16bf55f909771538ce42c883c5a0dc94b59a6",
+          "terminal_center_mm": [
+            481.2187034744806,
+            -314.6465088517358,
+            194.03356368736624
+          ],
+          "terminal_cloud_p95_mm": 1.1398570756901374,
+          "terminal_cloud_max_mm": 1.187223253934597,
+          "source_tail_start_ns": 1793693426830400930,
+          "source_tail_end_ns": 1793693431826193708,
+          "terminal_window_start_ns": 1793693430826193708,
+          "longest_continuous_inside_ms": 3359.963214,
+          "first_reached_ns": 1793693428966377035,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 8.015474
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_161151_0_x15y07",
+          "source_mcap_sha256": "ef69c448a9e48a3ae00b425adcbf1dff13dec1f2a5ce34d97eea754c9d44f7cf",
+          "terminal_center_mm": [
+            482.07467031151407,
+            -315.8569264796361,
+            195.17109517228565
+          ],
+          "terminal_cloud_p95_mm": 0.7215207751238445,
+          "terminal_cloud_max_mm": 0.8053723564195892,
+          "source_tail_start_ns": 1793693520018168016,
+          "source_tail_end_ns": 1793693525015525024,
+          "terminal_window_start_ns": 1793693524015525024,
+          "longest_continuous_inside_ms": 2734.522469,
+          "first_reached_ns": 1793693522784965711,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 7.564563
+        }
+      ]
+    },
+    {
+      "goal_id": "x15y08",
+      "center_mm": [
+        505.55571726405435,
+        -314.98112581482764,
+        195.9034414889755
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 2.9373331347258786,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_160534_0_x15y08",
+          "source_mcap_sha256": "5daa523d716d51a52148a4d7830257799903a8091b73929d5e38c4fedf0da309",
+          "terminal_center_mm": [
+            506.94204418370384,
+            -314.83316154982805,
+            196.36516189596207
+          ],
+          "terminal_cloud_p95_mm": 1.295899409401656,
+          "terminal_cloud_max_mm": 1.3353471112028423,
+          "source_tail_start_ns": 1793693134207408368,
+          "source_tail_end_ns": 1793693139205517323,
+          "terminal_window_start_ns": 1793693138205517323,
+          "longest_continuous_inside_ms": 3484.378722,
+          "first_reached_ns": 1793693136221828051,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 9.505287
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_160728_0_x15y08",
+          "source_mcap_sha256": "c42d2f1fd6a8751b0843c3dd5972149dd9f7c1d73a3a9785dee379ea9bce476f",
+          "terminal_center_mm": [
+            504.1693903444048,
+            -315.1290900798272,
+            195.44172108198893
+          ],
+          "terminal_cloud_p95_mm": 1.3896068551650058,
+          "terminal_cloud_max_mm": 1.6190190116249348,
+          "source_tail_start_ns": 1793693246439632812,
+          "source_tail_end_ns": 1793693251436220205,
+          "terminal_window_start_ns": 1793693250436220205,
+          "longest_continuous_inside_ms": 3259.36863,
+          "first_reached_ns": 1793693248679602497,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 5.877878
+        }
+      ]
+    },
+    {
+      "goal_id": "x15y09",
+      "center_mm": [
+        531.5947115547051,
+        -315.51196569964566,
+        196.61045315829944
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 1.4660321761826172,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_160018_0_x15y09",
+          "source_mcap_sha256": "1f5f8626262e1ae711b4c597a6db46691869379fd08a4ac4d5d51057ec6d6b33",
+          "terminal_center_mm": [
+            531.3363231053563,
+            -315.3490620794255,
+            195.94411210060977
+          ],
+          "terminal_cloud_p95_mm": 0.554695720934638,
+          "terminal_cloud_max_mm": 0.6239667083035592,
+          "source_tail_start_ns": 1793692822766957597,
+          "source_tail_end_ns": 1793692827763689988,
+          "terminal_window_start_ns": 1793692826763689988,
+          "longest_continuous_inside_ms": 3981.295474,
+          "first_reached_ns": 1793692824285515264,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 10.929476
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_160154_0_x15y09",
+          "source_mcap_sha256": "83b3279d6cd96d7632e22a6e98a947cd5b0e64b1cfa0bd927b3cc6eba9874e76",
+          "terminal_center_mm": [
+            531.8531000040539,
+            -315.6748693198658,
+            197.2767942159891
+          ],
+          "terminal_cloud_p95_mm": 0.4039072887174945,
+          "terminal_cloud_max_mm": 0.6117899875629503,
+          "source_tail_start_ns": 1793692910850862466,
+          "source_tail_end_ns": 1793692915850449401,
+          "terminal_window_start_ns": 1793692914850449401,
+          "longest_continuous_inside_ms": 4999.586935,
+          "first_reached_ns": 1793692911353367933,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.412204
+        }
+      ]
+    },
+    {
+      "goal_id": "x15y10",
+      "center_mm": [
+        553.3724363930571,
+        -316.0376557583376,
+        197.9431005108249
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 0.8203738665950463,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_155434_0_x15y10",
+          "source_mcap_sha256": "28f17d7603098f0beb1cfd7e47b64575298eb3e3d4202601ed38d05c9be10e67",
+          "terminal_center_mm": [
+            553.6491135434195,
+            -316.33450191493534,
+            197.8832220169516
+          ],
+          "terminal_cloud_p95_mm": 0.4357302870343917,
+          "terminal_cloud_max_mm": 0.45905270972139156,
+          "source_tail_start_ns": 1793692479576897491,
+          "source_tail_end_ns": 1793692484576468885,
+          "terminal_window_start_ns": 1793692483576468885,
+          "longest_continuous_inside_ms": 4999.571394,
+          "first_reached_ns": 1793692480080043324,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.554244
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_155557_0_x15y10",
+          "source_mcap_sha256": "4b8b1476e5cd3663f0c7d88b8ad89c0604879f353c79a94dd626a90fd34b335a",
+          "terminal_center_mm": [
+            553.0957592426947,
+            -315.7408096017399,
+            198.0029790046982
+          ],
+          "terminal_cloud_p95_mm": 0.5260076670034967,
+          "terminal_cloud_max_mm": 0.5626270510916097,
+          "source_tail_start_ns": 1793692574374391291,
+          "source_tail_end_ns": 1793692579371469802,
+          "terminal_window_start_ns": 1793692578371469802,
+          "longest_continuous_inside_ms": 4997.078511,
+          "first_reached_ns": 1793692574875265322,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.867781
+        }
+      ]
+    },
+    {
+      "goal_id": "x16y06",
+      "center_mm": [
+        453.5103314260228,
+        -316.66953702930107,
+        168.0474575359645
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 4.566413301680322,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_150941_0_x16y06",
+          "source_mcap_sha256": "42480d84d990e2f37866bcd4431f510b4c027a75b6a399e62161948093b2df7d",
+          "terminal_center_mm": [
+            451.28629896537245,
+            -316.71637356253655,
+            168.5617712180388
+          ],
+          "terminal_cloud_p95_mm": 1.240778111716076,
+          "terminal_cloud_max_mm": 1.2582988756950768,
+          "source_tail_start_ns": 1793689785467792772,
+          "source_tail_end_ns": 1793689790467069295,
+          "terminal_window_start_ns": 1793689789467069295,
+          "longest_continuous_inside_ms": 4080.329246,
+          "first_reached_ns": 1793689786887400333,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.614326
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_151500_0_x16y06",
+          "source_mcap_sha256": "9fe9ed43d708069d54e17c9643c4b4eb47e65cccedad92e39fc2b2b18581559b",
+          "terminal_center_mm": [
+            455.7343638866731,
+            -316.62270049606553,
+            167.53314385389018
+          ],
+          "terminal_cloud_p95_mm": 0.99387013259446,
+          "terminal_cloud_max_mm": 1.0688586400428324,
+          "source_tail_start_ns": 1793690104242232164,
+          "source_tail_end_ns": 1793690109239531880,
+          "terminal_window_start_ns": 1793690108239531880,
+          "longest_continuous_inside_ms": 2093.904972,
+          "first_reached_ns": 1793690104742570619,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 13.189278
+        }
+      ]
+    },
+    {
+      "goal_id": "x16y07",
+      "center_mm": [
+        480.33869480421606,
+        -316.91695463433655,
+        169.30058871523516
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 1.7629528442800926,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_152031_0_x16y07",
+          "source_mcap_sha256": "78741dc409db4ef091e7c7d3623f8e14f905b92069b489e188fff2cf0841cb13",
+          "terminal_center_mm": [
+            481.06449121152076,
+            -317.40083989070456,
+            169.17380024335344
+          ],
+          "terminal_cloud_p95_mm": 0.6780220893916797,
+          "terminal_cloud_max_mm": 0.7368613522257083,
+          "source_tail_start_ns": 1793690447328269775,
+          "source_tail_end_ns": 1793690452325272745,
+          "terminal_window_start_ns": 1793690451325272745,
+          "longest_continuous_inside_ms": 4997.00297,
+          "first_reached_ns": 1793690447828319317,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.119667
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_152204_0_x16y07",
+          "source_mcap_sha256": "00051a07960b442f7477538eefa0f64dab264a300e3d02665e1d8e065934efc5",
+          "terminal_center_mm": [
+            479.61289839691136,
+            -316.4330693779686,
+            169.42737718711686
+          ],
+          "terminal_cloud_p95_mm": 1.4020995197354211,
+          "terminal_cloud_max_mm": 1.685551535246087,
+          "source_tail_start_ns": 1793690532856450607,
+          "source_tail_end_ns": 1793690537856132790,
+          "terminal_window_start_ns": 1793690536856132790,
+          "longest_continuous_inside_ms": 4963.292722,
+          "first_reached_ns": 1793690533393058983,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.657201
+        }
+      ]
+    },
+    {
+      "goal_id": "x16y08",
+      "center_mm": [
+        501.7908837778838,
+        -316.47051037095775,
+        170.02571653650006
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 3.4462300538058286,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_152829_0_x16y08",
+          "source_mcap_sha256": "e81d828f0a629253bde88143a7aafc38bed2214d7046d3069d3b5f90216e1f1f",
+          "terminal_center_mm": [
+            500.09705393964373,
+            -316.4721802338637,
+            169.70938903756235
+          ],
+          "terminal_cloud_p95_mm": 1.286012307349247,
+          "terminal_cloud_max_mm": 1.4283170407269847,
+          "source_tail_start_ns": 1793690918239735763,
+          "source_tail_end_ns": 1793690923239055285,
+          "terminal_window_start_ns": 1793690922239055285,
+          "longest_continuous_inside_ms": 1859.758005,
+          "first_reached_ns": 1793690918742979678,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 14.119682
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_152951_0_x16y08",
+          "source_mcap_sha256": "2660a85dee222f561b82b7581fc9cb34034137554bd251da0fe4f59485463f6a",
+          "terminal_center_mm": [
+            503.4847136161238,
+            -316.4688405080518,
+            170.3420440354378
+          ],
+          "terminal_cloud_p95_mm": 1.7897963425236272,
+          "terminal_cloud_max_mm": 2.1737810988528885,
+          "source_tail_start_ns": 1793691004974484816,
+          "source_tail_end_ns": 1793691009971536619,
+          "terminal_window_start_ns": 1793691008971536619,
+          "longest_continuous_inside_ms": 2579.778125,
+          "first_reached_ns": 1793691005474703565,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.166916
+        }
+      ]
+    },
+    {
+      "goal_id": "x16y09",
+      "center_mm": [
+        529.319582612637,
+        -316.24000150113756,
+        171.17748561562698
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 0.8551511728908059,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_153240_0_x16y09",
+          "source_mcap_sha256": "32a0d0ada3326c920e4e7185758b3dffceeaee1996392b3fe8ce3f5dcfcc4d80",
+          "terminal_center_mm": [
+            529.7161573888154,
+            -316.255504409396,
+            171.33657360655863
+          ],
+          "terminal_cloud_p95_mm": 0.25941857782270417,
+          "terminal_cloud_max_mm": 0.3004665949801669,
+          "source_tail_start_ns": 1793691179550973047,
+          "source_tail_end_ns": 1793691184548198139,
+          "terminal_window_start_ns": 1793691183548198139,
+          "longest_continuous_inside_ms": 4997.225092,
+          "first_reached_ns": 1793691180054217462,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 9.212457
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_153422_0_x16y09",
+          "source_mcap_sha256": "de5a278e9d56dc997c00b643b9322191dc6ee351fa8bfd05e7ac27239ae3e7bc",
+          "terminal_center_mm": [
+            528.9230078364585,
+            -316.2244985928791,
+            171.01839762469533
+          ],
+          "terminal_cloud_p95_mm": 0.6484389909130323,
+          "terminal_cloud_max_mm": 0.666224218253514,
+          "source_tail_start_ns": 1793691267839168916,
+          "source_tail_end_ns": 1793691272836039055,
+          "terminal_window_start_ns": 1793691271836039055,
+          "longest_continuous_inside_ms": 2630.775136,
+          "first_reached_ns": 1793691268342268083,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.87099
+        }
+      ]
+    },
+    {
+      "goal_id": "x16y10",
+      "center_mm": [
+        555.3236156217414,
+        -315.938079166524,
+        172.50580490664908
+      ],
+      "radius_mm": 4.0,
+      "dwell_ms": 500.0,
+      "paired_terminal_center_distance_mm": 3.426788494400536,
+      "episodes": [
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_154808_0_x16y10",
+          "source_mcap_sha256": "fdb30cb547ae06c5dbb54056ca5ab26270ba60c7a4a9864acb5b7b5bbbb2f2c1",
+          "terminal_center_mm": [
+            556.9885312349081,
+            -316.275682725133,
+            172.28264647730526
+          ],
+          "terminal_cloud_p95_mm": 0.5850944772459299,
+          "terminal_cloud_max_mm": 0.6233378595058219,
+          "source_tail_start_ns": 1793692094156375427,
+          "source_tail_end_ns": 1793692099153434438,
+          "terminal_window_start_ns": 1793692098153434438,
+          "longest_continuous_inside_ms": 4997.059011,
+          "first_reached_ns": 1793692094656429928,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 7.030528
+        },
+        {
+          "episode": "Tianji_Marvin_M6CCS_261103_154936_0_x16y10",
+          "source_mcap_sha256": "90423d7376751f6e4c6b1c1efbac93496880089dd166e622a5849d3faba9a168",
+          "terminal_center_mm": [
+            553.6587000085747,
+            -315.60047560791503,
+            172.72896333599286
+          ],
+          "terminal_cloud_p95_mm": 0.9734761881955561,
+          "terminal_cloud_max_mm": 1.0517260829403907,
+          "source_tail_start_ns": 1793692175198042730,
+          "source_tail_end_ns": 1793692180197750747,
+          "terminal_window_start_ns": 1793692179197750747,
+          "longest_continuous_inside_ms": 4999.708017,
+          "first_reached_ns": 1793692175701302478,
+          "reaches_goal_in_last_5s": true,
+          "max_feedback_gap_ms": 6.490662
+        }
+      ]
+    }
+  ]
+}

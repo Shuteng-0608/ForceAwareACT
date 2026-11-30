@@ -1,0 +1,113 @@
+ACT 可配置 100 Hz 推理与对孔问题审核（2026-10-26）
+
+实现
+公共 sessions/*.json 中 execution.query_hz 可取 50 或 100，默认仍为 50。
+100 Hz 当前仅对 ACT 开放；Contact 等模型使用 100 会在硬件初始化前被拒绝。
+execute_hz 仍为 100，checkpoint 输出仍为 [20,7]，覆盖 200 ms。
+没有重新训练、改变归一化或把动作窗口压缩到 100 ms。
+
+QuerySchedule 将预测锚点保持在与执行器一致的时间网格。
+超时跳过已经错过的推理周期，不补算/补发一串过期目标，不移动预测的原始时间戳。
+预测与执行仍在独立进程；t 时刻开始的预测要在完成后，才能参与后续执行步。
+100 Hz 表示每 10 ms 计划开始一次预测，不保证每个执行步都有新结果。
+每步必须等待推理的同步方案会把推理长尾传到执行节拍，当前没有采用该方案。
+
+run_contact_controller.py 增加 query_schedule、prediction_deadline_misses、
+anchor_to_publish_ms、状态/图像年龄、推理时 qpos 等诊断字段。
+published_ns 仅表示父进程入队完成；子进程接收与实际采用有另外的延迟。
+
+shadow_sensor_readonly.py 复用同一调度器，并在独立 CPU 进程中运行同一个 TemporalExecutor。
+新增 --query-hz 50|100、--execution-config 公共会话文件。
+execution-config 只读取 execution 节，完全不采用其硬件许可、机械臂参数或控制传输库。
+SDK 仍由已有 observe_sensor_ft_readonly.py 和只读传输库持有。
+新增 aggregation/execution.jsonl、aggregation/report.json，记录 IPC 延迟、首次采用延迟、
+新预测/重复预测的执行步数、缺失和漏周期。没有 SDK 目标发送或参数/模式设置。
+该入口测试相机、观测预处理、GPU 推理、HUD、进程通信与聚合；不模拟真实机器人运动、
+控制器参数切换或 SDK 写入耗时，也不能代替完整运动验收。
+
+只读频率验收标准：完成率至少为目标频率的 99%，无跳过观测、无错过查询槽，
+无预测发布超周期，无启动后的聚合缺失/执行漏步，无错误且 SDK 已释放。
+rate_passed 与总 passed 都要查看；成功加载权重不等于 100 Hz 验收通过。
+
+运行方式（新 PC，tianji 环境）
+只预览，不连接设备：
+  PYTHONPATH=src:. python scripts/deployment/shadow_sensor_readonly.py \
+    --execution-config configs/deployment/sessions/collection_stiffness.json --query-hz 100
+
+真实只读联调要先确认本次静止、无接触、无外力，之后沿用已有只读命令，增加：
+  --execution-config configs/deployment/sessions/collection_stiffness.json --query-hz 100
+checkpoint 使用模型库编号 1，transport 必须为 right_arm_sensor_readonly_sdk20261026b.so。
+50/100 Hz 对照分别使用新日志目录；保持相机、聚合模式和 decay 不变。
+正式运行入口通过公共 JSON 的 execution.query_hz 设置。未自动切换现有实机配置。
+
+本轮代码文件
+  src/force_aware_act/control/contracts.py / deployment_config.py
+  src/force_aware_act/control/query_timing.py（QuerySchedule）
+  src/force_aware_act/control/readonly_aggregation.py（ReadonlyAggregationProcess）
+  scripts/deployment/run_contact_controller.py / shadow_sensor_readonly.py
+  configs/deployment/sessions/*.json 的说明字段
+  旧 profile 清单的源码指纹（保持旧入口兼容）
+  tests/test_query_timing.py / test_readonly_aggregation.py
+  tests/test_deployment_config.py / test_shadow_sensor_readonly.py
+
+已有数据支持的结论
+训练模型：模型库 #1，best.pt，SHA256
+be3f8756534df3b7622db5d6dc0e86143a0d6fa036c27bfe299762b58e2c9b08。
+55 条划分为 40 条训练、10 条验证、5 条保留；本次引用最佳 step 15000 的验证记录，
+不是训练最后一轮或 last.pt。验证使用部署零隐变量，不依赖未来动作的 posterior。
+最佳 episode-macro 动作 MAE 0.004209793 rad；全有效元素 MAE 0.004189456 rad。
+同一验证集“将当前 qpos 重复 20 步”的 macro MAE 0.003268303 rad，
+全有效元素 MAE 0.003247514 rad。J1/J4 模型 MAE 分别 0.007986427 / 0.008127069 rad。
+这说明短时域全程关节平均误差不足以证明精细操作成功；保持不动的低误差也不代表能插入。
+需分接近/对孔/插入阶段看关节误差、法兰/工具姿态与横向误差、动作增量方向以及相对 hold 的收益。
+训练 loss 是归一化量，验证已换回 rad，不能直接当成 mm 或成功率。
+
+实机样本 A：act_x14y08_rollout_10s_20261026_215652_938258_81b27a
+recency，501 次预测、1000 个目标，目标逻辑间隔均 10 ms；正常时间结束。
+锚点到预测完成 P99 8.880 ms。图像在执行时的年龄最大 34.151 ms。
+聚合中观测时间的加权年龄为约 62.5/69.2 ms（两种交替执行相位）。
+聚合目标与最新预测对应同一时刻的目标，FK 法兰位置差 P99 2.779 mm、最大 4.655 mm。
+下发目标相对同刻实际反馈，FK 法兰位置差 P99 5.795 mm、最大 9.503 mm。
+最后两秒距粗完成点约 81 mm，尾帧 Fz 约 -23.55 N。
+
+实机样本 B：act_x14y08_rollout_10s_20261026_221457_941547_2a91a9
+official，359 次预测、715 个目标，目标逻辑间隔均 10 ms；Fz 硬阈值触发。
+锚点到完成 P99 8.642 ms。图像在执行时的年龄最大 33.721 ms。
+加权观测年龄约 101.3/101.6 ms；聚合相对最新目标的 FK 法兰位置差 P99 4.181 mm。
+目标相对实际反馈的 FK 法兰位置差 P99 7.359 mm。
+最后两秒仍距粗完成点约 81 mm，接触力升至停止门槛。
+
+以上 FK 差是法兰三维欧氏距离，不等同于已标定针尖横向对孔误差。
+加权观测年龄也不等同于纯粹机械迟滞。两次起始状态不受控，不能由这两次测试判定哪种聚合更优。
+从日志逐项重算 chunk 索引与权重，聚合结果可重建；未发现把不同目标时刻混合或跳过逻辑执行步。
+仍需检查控制器实际跟随、图像外观/时延一致性、接触状态是否偏离示教以及模型对纠偏的响应。
+当前日志没有保留原始 RGB，因此不能仅凭日志排除视角/图像分布问题。
+
+100 Hz 能提高新预测更新机会，但 30 FPS 相机会重复使用图像；不自动产生更高视觉刷新率。
+在现有 200 ms 窗口和 decay_ms=80 下，理想稳定 100 Hz 的 recency 加权观测年龄仍约 65.62 ms。
+故提高频率不会自动把历史融合带来的响应影响减半。
+建议先固定聚合参数做 ACT 50/100 Hz 只读对照，再独立比较聚合参数，避免一次更改多个因素。
+首要离线诊断是分阶段部署模式误差和预测/聚合/控制器目标/实际反馈四条轨迹对照。
+
+原始数值与可复现分析脚本：
+  outputs/act100hz_coordination_review_20261026/analysis.json
+  outputs/act100hz_coordination_review_20261026/analyze.py
+分析脚本只读新 PC 上日志和训练结果，不连接机器人。
+
+测试命令（无硬件）：
+PYTHONPATH=src:. PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q \
+  tests/test_query_timing.py tests/test_readonly_aggregation.py tests/test_deployment_config.py \
+  tests/test_shadow_sensor_readonly.py tests/test_sensor55_act_deployment.py tests/test_command_session.py \
+  tests/test_goal_selection.py tests/test_sensor_ft_deployment.py tests/test_shadow_controller.py \
+  tests/test_operator_profile_config.py tests/test_act_deployment.py
+
+理论背景：ACT 原文讨论闭环误差累积 https://arxiv.org/abs/2304.13705 。
+以上原因区分是代码与本机/新PC日志审核，尚未通过100Hz真实图像联调或实机运动证明改进效果。
+
+交付核验
+上述测试集：本机 forceact 环境 200 passed；新 PC tianji 环境 200 passed。
+新 PC 已同步源码、测试和说明，100Hz 只读入口的无设备预览通过。
+未启动 SDK 连接、软件去皮或真实图像推理；没有发送机械臂控制指令。
+新 PC 当前 collection_stiffness 保持 query_hz=50、aggregation=official、速度10%、
+加速度30%以及原有硬件许可和保护参数。本轮同步只更新配置说明，不改变这些值。
+代码仍在 codex/real-robot-sdk-deployment 工作区，尚未为本轮另行提交。

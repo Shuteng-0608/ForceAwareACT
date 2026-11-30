@@ -166,6 +166,7 @@ class ACTAlignedHighRateMotionCVAEPolicy(ACTAlignedMotionCVAEControlPolicy):
             relative_time,
             sample_padding_mask,
             interval_padding_mask,
+            sample_capacity=self.config.online_force_sample_capacity,
         )
         online_force = self.online_force_encoder(
             interval_tokens,
@@ -201,7 +202,7 @@ class ACTAlignedHighRateMotionCVAEPolicy(ACTAlignedMotionCVAEControlPolicy):
         )
         batch_size = outputs["decoder_hidden"].shape[0]
         outputs["pred_force_highrate"] = self.high_rate_force_head(
-            outputs["decoder_hidden"][:, :self.config.force_prediction_len]
+            outputs["decoder_hidden"][:, :self.config.force_action_steps:self.config.force_action_stride]
         ).reshape(
             batch_size,
             self.config.force_prediction_len,

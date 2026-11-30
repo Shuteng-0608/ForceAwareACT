@@ -1,0 +1,191 @@
+{
+  "schema_version": "sensor_deployment_model_v1",
+  "checkpoint_sha256": "a649f5a98b11e4238f1fa95abb6efe1cc881911b53d5dc54ef7b928dc9cc8ccb",
+  "model_library_root": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout",
+  "model_library_id": 5,
+  "checkpoint_selection": "action",
+  "checkpoint_global_step": 16500,
+  "dataset": "5points_x12_59_v3; 40/10/9 split",
+  "trained_goal_ids": [
+    "x12y06",
+    "x12y08",
+    "x13y09",
+    "x14y08",
+    "x16y08"
+  ],
+  "architecture": "act_aligned_contact_cvae_highrate_force_v2",
+  "model_config": {
+    "architecture_version": "act_aligned_contact_cvae_highrate_force_v2",
+    "d_model": 512,
+    "nhead": 8,
+    "dim_feedforward": 3200,
+    "encoder_layers": 4,
+    "decoder_layers": 7,
+    "dropout": 0.0,
+    "activation": "relu",
+    "norm_first": false,
+    "latent_dim": 32,
+    "q_dim": 7,
+    "action_dim": 7,
+    "force_dim": 6,
+    "chunk_len": 100,
+    "force_window_len": 20,
+    "num_cameras": 1,
+    "image_height": 480,
+    "image_width": 640,
+    "backbone_output_stride": 32,
+    "backbone_name": "resnet18",
+    "pretrained_backbone": true,
+    "frozen_batch_norm": true,
+    "imagenet_normalize": true,
+    "force_prediction_steps": 20,
+    "strict_force_horizon": true,
+    "force_sample_rate_hz": 300,
+    "policy_sample_rate_hz": 100,
+    "online_force_window_len": 60,
+    "max_force_samples_per_interval": 8,
+    "max_online_force_intervals": 20,
+    "max_online_force_samples_per_interval": null,
+    "online_force_interval_duration_s": null,
+    "future_force_interval_duration_s": null,
+    "local_force_dim": 128,
+    "local_force_encoder_layers": 4
+  },
+  "training_dropout": 0.0,
+  "force_input": "sensor_wrench_history",
+  "policy_inputs": [
+    "RGB d455",
+    "qpos_rad",
+    "sensor_wrench_history"
+  ],
+  "inference": {
+    "contact_latent_mode": "zero",
+    "deterministic_prior": true
+  },
+  "source_code_commit": "265f15b925d905209d0ca4b61e0dbb9f7f613f6c",
+  "model_kind": "contact",
+  "force_representation": "end_effector_wrench6",
+  "force_dim": 6,
+  "force_frame": "right_ft_measurement",
+  "action_chunk_len": 100,
+  "data_contract": {
+    "sampling_version": "right_arm_available_clock_100hz_torque300hz_phase_v2",
+    "raw_schema_version": "real_robot_right_arm_raw_v3",
+    "contact_representation": "end_effector_wrench6",
+    "force_source_topic": "/io_teleop/right/ft_sensor",
+    "force_source_field": "effort",
+    "force_timestamp_stream": "ft_sensor",
+    "gravity_compensation": "applied_upstream",
+    "internal_torque_input": false,
+    "qvel_input": false,
+    "qpos_unit": "rad",
+    "action_unit": "rad",
+    "torque_unit": "N*m",
+    "joint_names": [
+      "Joint1_R",
+      "Joint2_R",
+      "Joint3_R",
+      "Joint4_R",
+      "Joint5_R",
+      "Joint6_R",
+      "Joint7_R"
+    ],
+    "camera_names": [
+      "d455"
+    ],
+    "image_preprocessing": "RGB uint8 / 255; bilinear antialias resize to model dimensions; optional ImageNet normalization from model config",
+    "synthetic_terminal_hold": false,
+    "input_clock_semantics": "recorder availability proxy; headers are diagnostics only",
+    "config": {
+      "timestamp_key": "log_ns",
+      "action_rate_hz": 100,
+      "action_grid_phase_mode": "circular_mean_initial_window",
+      "action_grid_phase_window_s": 2.0,
+      "torque_rate_hz": 300,
+      "history_duration_s": 0.2,
+      "camera_names": [
+        "d455"
+      ],
+      "joint_names": [
+        "Joint1_R",
+        "Joint2_R",
+        "Joint3_R",
+        "Joint4_R",
+        "Joint5_R",
+        "Joint6_R",
+        "Joint7_R"
+      ],
+      "image_height": 480,
+      "image_width": 640,
+      "state_max_age_ms": 20.0,
+      "camera_max_age_ms": 100.0,
+      "action_match_tolerance_ms": 5.0,
+      "torque_match_tolerance_ms": 1.666666,
+      "max_samples_per_interval": 8,
+      "force_representation": "end_effector_wrench6",
+      "wrench_component_units": [
+        "N",
+        "N",
+        "N",
+        "N*m",
+        "N*m",
+        "N*m"
+      ],
+      "wrench_frame": "right_ft_measurement",
+      "force_std_floor": [
+        0.01,
+        0.01,
+        0.01,
+        0.001,
+        0.001,
+        0.001
+      ]
+    },
+    "force_dim": 6,
+    "primary_force_dataset": "observations/ee_wrench",
+    "force_axes": [
+      "Fx",
+      "Fy",
+      "Fz",
+      "Tx",
+      "Ty",
+      "Tz"
+    ],
+    "force_component_units": [
+      "N",
+      "N",
+      "N",
+      "N*m",
+      "N*m",
+      "N*m"
+    ],
+    "force_coordinate_frame": "right_ft_measurement",
+    "force_reference_point": "sensor measurement reference; no spatial transform applied",
+    "force_units_provenance": "explicit training configuration; raw source_native metadata retained",
+    "normalization_policy": "training native samples once; per-axis z-score with configured floors; no clipping",
+    "additional_gravity_compensation": false
+  },
+  "force_output": {
+    "endpoint_steps": 20,
+    "endpoint_interval_ms": 10,
+    "nominal_sample_rate_hz": 300,
+    "nominal_samples_per_interval": 3,
+    "duration_ms": 200,
+    "axes": [
+      "Fx",
+      "Fy",
+      "Fz",
+      "Tx",
+      "Ty",
+      "Tz"
+    ],
+    "units": [
+      "N",
+      "N",
+      "N",
+      "N*m",
+      "N*m",
+      "N*m"
+    ]
+  }
+}

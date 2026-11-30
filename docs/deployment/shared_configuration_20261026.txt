@@ -1,0 +1,116 @@
+公共部署配置与模型选择（2026-10-26）
+
+1. 日常修改的位置
+
+新 PC 仓库：/home/shutiao/tianji_deployment/ForceAwareACT
+Conda 环境：tianji
+
+configs/deployment/sessions/low_stiffness.json
+configs/deployment/sessions/collection_stiffness.json
+
+这两份文件都能供 ACT、Contact 和后续兼容模型使用，没有指定模型，也没有模型专属机械臂参数。
+模型必须用 --model 明确选择，不根据配置文件名猜测。
+旧 profiles/ 和 run_sensor55_* 入口保留兼容，公共配置不会同步改写旧入口的参数。
+日后调参、对照实验使用 run_robot.py；修改 sessions/ 后不需要手工维护 SHA256 清单。
+
+公共配置各部分：
+- controller：right_joint_stiffness（N·m/度）、right_joint_damping（阻尼比）、速度/加速度百分比。
+- limits：七关节外力估计的软/释放/硬阈值（N·m）、关节角范围、首动作/反馈误差、单步跳变。
+- session：六维传感器三轴力（N）和三轴力矩（N·m）阈值、补偿库/最新标定路径、去皮和停止策略。
+- execution：50Hz 推理、100Hz 执行、temporal aggregation、时间新鲜度等公共设置。
+- goals / goal_id：可选孔位文件和默认孔位；--goal-id 只能选择已列出的孔位，未知孔位报错。
+- robot：IP、SDK、发送传输库路径；仍核验 SDK/传输库指纹。
+- hud：显示配置、开关、端口。
+- run：默认测试时间、最大允许测试时间、日志根目录。
+
+相对路径以所在配置文件目录解析，不依赖启动时的工作目录。
+FT 标定文件只按当前路径加载，不覆盖标定、不重跑标定。
+公共配置各部分的 _comments 字段说明可选值、单位、触发规则和生效范围。
+JSON不支持 // 注释，因此使用 _comments 保存说明；读取器只忽略该保留字段，
+其余未知参数（包括其他以下划线开头的字段）仍会报错，避免把拼写错误当成注释。
+模型索引的条目和 inference 也支持 _comments；原说明会保存在运行配置记录中。
+
+聚合模式说明（详见公共配置 execution._comments）：
+- recency：当前默认。对同一执行时刻的候选按 exp(-age_ms/decay_ms) 归一化，偏重新预测。
+- official：对候选按旧到新编号i，按 exp(-official_decay*i) 归一化，正系数偏重旧预测。
+- newest：仅使用最新可用候选，不进行多轮平均。
+decay_ms仅recency生效；official_decay仅official生效；max_prediction_age_ms对全部模式生效。
+official_decay=0表示候选均匀平均；当前不接受负值。
+当前 recency 与官方 ACT 的同一时刻融合思想相同，但权重方向和时间尺度不同。
+官方开启 temporal_agg 时每个控制步预测，本部署仍为50Hz预测/100Hz异步执行，
+并加入预测可用时间、过期剔除和调度检查；切换official不会消除这些差别。
+官方参考：https://github.com/tonyzhaozh/act/blob/main/imitate_episodes.py
+
+2. 本次提供的参数
+
+low_stiffness 刚度：[2.5, 2.5, 2.5, 2.0, 1.5, 1.2, 1.0]
+collection_stiffness 刚度：[12, 12, 12, 10, 9, 9, 9]
+两者阻尼均为：[0.3, 0.3, 0.3, 0.2, 0.2, 0.2, 0.2]
+两者速度、加速度均为 10%。
+关节软阈值：[17.5, 6.5, 5, 11, 5, 6.5, 5]
+关节硬阈值：[20, 6.75, 5.5, 12, 5, 7, 5]
+释放阈值为软阈值的 95%，软计时 100ms；软硬相等的关节达到阈值立即硬保护。
+六维力阈值：[20, 20, 60] N；力矩阈值：[1.15, 2.55, 0.24] N·m。
+首动作/反馈误差：全关节 0.1rad；单步跳变：全关节 0.03rad。
+到达球：55条新数据的 x14y08 法兰目标，半径 3mm，持续 500ms。
+异常撤销目标后立即请求 IDLE，再确认实际状态与静止；不自动撤退或卸力。
+两份模板的 session.allow_hardware 都为 false，默认运行只打印预览。
+
+3. 模型选择独立于机械臂配置
+
+configs/deployment/models/registry.json
+目前登记：
+- act：55条新数据 ACT-baseline，模型库编号1，best.pt。
+- contact：现有已核对的55条新数据 Contact checkpoint。
+
+每条索引只包含 manifest、checkpoint 和 inference，不包含刚度、保护、孔位、SDK 等机械臂设置。
+模型 manifest / checkpoint 保存输入维度、通道顺序、力历史打包、图像处理、归一化和动作长度。
+ACT 只取图像与关节位置；六维力继续供保护/HUD使用。
+Contact 按 checkpoint 准备力历史。隐变量模式来自索引 inference，不在公共机械臂配置里覆盖。
+现有 Contact 条目保留 zero 模式；为 Contact-prior 新增条目时明确填 prior 和 deterministic_prior=true。
+Motion 等兼容类型也可登记；模型库其他 checkpoint 并未因本次整理而自动完成部署适配/实机验证。
+
+4. 只预览（不连接设备，也不下发参数/模式/运动指令）
+
+cd /home/shutiao/tianji_deployment/ForceAwareACT
+conda activate tianji
+export PYTHONPATH=src:.
+
+python scripts/deployment/run_robot.py \
+  --config configs/deployment/sessions/collection_stiffness.json \
+  --model act
+
+同一配置换模型只修改 --model contact。
+默认未给 --enable-control 时始终只预览，HUD 也不会启动。
+
+5. 操作人员实际执行测试
+
+一次性在所选 sessions/*.json 里将 session.allow_hardware 改成 true。
+仍需要操作者每次确认静止、无接触、无外力后亲自加以下标志启动：
+
+python scripts/deployment/run_robot.py \
+  --config configs/deployment/sessions/collection_stiffness.json \
+  --model act \
+  --enable-control \
+  --operator-confirmed-no-contact \
+  --seconds 3
+
+无需设置日志目录；按北京时间、微秒和随机后缀自动生成，启动前打印绝对路径。
+--prepare-only 复用原准备流程（包含参数/模式命令，无模型位置目标），最多3秒观察。
+不要把 --prepare-only 误称为只读；本次交付只执行无 --enable-control 的文件预览。
+最大运行时间由公共配置 run.max_seconds 限制，本次模板为10秒。
+
+6. 记录与验证
+
+run_config.json 和 report.json 的 deployment_configuration 保存：原公共配置、选择模型、
+目标、实际控制器参数、最终保护配置、模型推理模式、文件来源和实际运行时长。
+命令行 --seconds / --goal-id 覆盖后的生效结果也会记录。
+记录中的文件哈希用于追溯此次所读配置；不要求调参后手动维护清单。
+
+未新增网络控制后端，未修改补偿、去皮、模型张量或动作聚合公式。
+动作输出仍为 [20,7]（当前两个模型），ACT不输入力；Contact历史维度由checkpoint决定。
+
+离线测试命令：
+PYTHONPATH=src:. PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q \
+  tests/test_deployment_config.py tests/test_sensor55_act_deployment.py \
+  tests/test_command_session.py tests/test_goal_selection.py

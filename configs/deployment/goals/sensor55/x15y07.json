@@ -1,0 +1,30 @@
+{
+  "goal_id": "x15y07",
+  "kind": "sphere",
+  "verified": false,
+  "target_q_rad": null,
+  "tolerance_q_rad": null,
+  "frame_id": "marvin_m6_ccs40_right_base",
+  "entrance_m": null,
+  "insertion_axis": null,
+  "target_quaternion_xyzw": null,
+  "depth_min_m": null,
+  "depth_max_m": null,
+  "lateral_tolerance_m": null,
+  "angle_tolerance_rad": null,
+  "max_joint_velocity_rad_s": 0.01,
+  "dwell_ms": 500.0,
+  "max_sample_gap_ms": 20.0,
+  "pose_max_age_ms": 20.0,
+  "progress_timeout_s": null,
+  "progress_epsilon": 0.01,
+  "provenance": "2026-10-28: coarse estimated flange completion center, not measured/validated at x15y07. Origin is the current sensor55 x14y08 center; operator specified two adjacent 25mm shifts. Historical 10-point FK geometry maps x14y08 -> x15y07 approximately to base delta [-25,0,-25]mm (historical observed delta [-23.696,-1.776,-25.614]mm). Apply ideal delta to the new tool baseline, retaining 4mm radius and 500ms dwell; do not reuse the old tool absolute goal. Assumes unchanged base/grid orientation and final flange orientation. Goal ID affects completion monitoring only, not policy conditioning or Cartesian action translation.",
+  "target_position_m": [
+    0.4834240171297213,
+    -0.3148913705400862,
+    0.2017064691240277
+  ],
+  "radius_m": 0.004,
+  "coarse_completion_accepted": true,
+  "pose_source": "m6_ccs40_right_flange_fk"
+}

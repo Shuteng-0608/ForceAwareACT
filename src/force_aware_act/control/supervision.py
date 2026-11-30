@@ -76,7 +76,7 @@ class SafetySupervisor:
         if self._hard_checks(feedback,now_ns):return True
         # A repeated force timestamp cannot advance the dwell timer.
         new_force = old is None or feedback.force_timestamp_ns > old.force_timestamp_ns
-        if limits.torque_soft_nm is not None and new_force:
+        if limits.joint_external_torque_protection_enabled and limits.torque_soft_nm is not None and new_force:
             for j, absolute in enumerate(np.abs(feedback.external_nm)):
                 if absolute >= limits.torque_soft_nm[j] and self.soft_since[j] is None:
                     self.soft_since[j] = feedback.force_timestamp_ns
@@ -97,6 +97,8 @@ class SafetySupervisor:
             ("raw_torque_hard", feedback.raw_external_nm, limits.raw_torque_hard_nm),
             ("internal_torque_hard", feedback.internal_nm, limits.internal_torque_hard_nm),
         ):
+            if not limits.joint_external_torque_protection_enabled and name in ("external_torque_hard", "raw_torque_hard"):
+                continue
             if threshold is None:
                 continue
             if values is None:
@@ -136,6 +138,8 @@ class GoalMonitor:
         self.last_progress_ns = None
         self.result = {"status": "UNCONFIGURED" if goal.kind == "disabled" else "RUNNING",
                        "goal_id": goal.goal_id, "verified": goal.verified}
+        if goal.kind == 'disabled' and goal.provenance == 'operator_judgement':
+            self.result.update(status='MANUAL', goal_id=None, completion_source='operator')
 
     def update(self, feedback: Feedback, now_ns: int, pose: Pose | None = None):
         goal = self.goal

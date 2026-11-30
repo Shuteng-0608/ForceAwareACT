@@ -1,0 +1,30 @@
+{
+  "goal_id": "x15y10",
+  "kind": "sphere",
+  "verified": false,
+  "target_q_rad": null,
+  "tolerance_q_rad": null,
+  "frame_id": "marvin_m6_ccs40_right_base",
+  "entrance_m": null,
+  "insertion_axis": null,
+  "target_quaternion_xyzw": null,
+  "depth_min_m": null,
+  "depth_max_m": null,
+  "lateral_tolerance_m": null,
+  "angle_tolerance_rad": null,
+  "max_joint_velocity_rad_s": 0.01,
+  "dwell_ms": 500.0,
+  "max_sample_gap_ms": 20.0,
+  "pose_max_age_ms": 20.0,
+  "progress_timeout_s": null,
+  "progress_epsilon": 0.01,
+  "provenance": "2026-11-05 operator requested x15y10. Estimated flange completion sphere, not measured or task-verified at x15y10. Reuse scripts/analyze_real_robot_endpoints.py grid_stats rigid perpendicular 25mm lattice fit to current 5 deepest-position training centers ['x12y06', 'x12y08', 'x13y09', 'x14y08', 'x16y08'], as previously used for x14y09. Retain current x14y08 as anchor; add one fitted +x step [0.7099979243781817, -0.5619135533689479, -24.983597741436654] mm and two fitted +y steps [24.98945092815511, -0.13652247049415644, 0.7132348311587059] mm each. Total delta [50.68889978068841, -0.8349584943572608, -23.557128079119245] mm; estimated center [562.8712316992846, -317.0900143209449, 203.80884856316266] mm in marvin_m6_ccs40_right_base. Global unanchored rigid-fit RMS 2.522539196849736 mm is a fit diagnostic, not an error bound for this target. Assumes unchanged base/grid and comparable final flange orientation. Radius 4mm and dwell 500ms retained. Goal selection changes completion monitoring only; model has no goal-ID input or Cartesian action translation. Calculation and source records: build/x15y10_estimated_goal_20261105/calculation.json.",
+  "target_position_m": [
+    0.5628712316992846,
+    -0.3170900143209449,
+    0.20380884856316265
+  ],
+  "radius_m": 0.004,
+  "coarse_completion_accepted": true,
+  "pose_source": "m6_ccs40_right_flange_fk"
+}

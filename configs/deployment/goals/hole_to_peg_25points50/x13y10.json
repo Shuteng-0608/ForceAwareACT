@@ -1,0 +1,30 @@
+{
+  "goal_id": "x13y10",
+  "kind": "sphere",
+  "verified": false,
+  "target_q_rad": null,
+  "tolerance_q_rad": null,
+  "frame_id": "marvin_m6_ccs40_right_base",
+  "entrance_m": null,
+  "insertion_axis": null,
+  "target_quaternion_xyzw": null,
+  "depth_min_m": null,
+  "depth_max_m": null,
+  "lateral_tolerance_m": null,
+  "angle_tolerance_rad": null,
+  "max_joint_velocity_rad_s": 0.01,
+  "dwell_ms": 500.0,
+  "max_sample_gap_ms": 20.0,
+  "pose_max_age_ms": 20.0,
+  "progress_timeout_s": null,
+  "progress_epsilon": 0.01,
+  "provenance": "2026-11-06: task=hole_to_peg_25points50; user confirmed 25 distinct peg installations and 50 successful demonstrations. Measured native right joint positions -> right flange FK; per-episode coordinate median over final 1s, then equal-episode coordinate median of the two demonstrations for this peg. Audited both final 5s with 4mm radius, 500ms dwell, reset at feedback gaps >20ms. All source episodes also used for defining the center: coverage is descriptive, not independent validation. No target from the previous insertion task or extrapolated grid used. FK model SHA256=ce20b1a80974c3ed58cdac4973152625096c8ad93a779e5fd4108c26ce19bd52; statistics: docs/deployment/hole_to_peg_25points50_goals_20261106.json; coarse flange completion region, not calibrated hole TCP, orientation or precise insertion depth.",
+  "target_position_m": [
+    0.5558736761977148,
+    -0.3146545124269538,
+    0.2468754803944413
+  ],
+  "radius_m": 0.004,
+  "coarse_completion_accepted": true,
+  "pose_source": "m6_ccs40_right_flange_fk"
+}

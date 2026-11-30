@@ -71,6 +71,21 @@ def test_invalid_limits_rejected(kw):
         limits(**kw)
 
 
+def test_equal_soft_hard_threshold_trips_immediately_at_boundary():
+    cfg = ShadowConfig(limits=limits(torque_soft_nm=(5.,)*7,
+                                    torque_release_nm=(4.75,)*7,
+                                    torque_hard_nm=(5.,)*7))
+    s = SafetySupervisor(cfg)
+    s.ingest(fb(external_nm=(4.99,)*7), 0)
+    assert s.fault is None
+    s.ingest(fb(MS, external_nm=(5.,)*7), MS)
+    assert s.first_fault['reason'] == 'external_torque_hard'
+    assert s.first_fault['detected_ns'] == MS
+    with pytest.raises(ValueError):
+        limits(torque_soft_nm=(5.,)*7, torque_release_nm=(4.75,)*7,
+               torque_hard_nm=(4.99,)*7)
+
+
 def test_late_chunk_indices_and_expiry():
     ex = TemporalExecutor(0, "r", ShadowConfig())
     actions = np.arange(100)[:, None] * np.ones((1, 7))
@@ -209,6 +224,41 @@ def test_internal_and_raw_torque_have_separate_limits():
         assert s.fault["reason"] == reason
 
 
+@pytest.mark.parametrize('enabled', [False,True])
+@pytest.mark.parametrize('value,reason', [(3.,'external_torque_sustained'),(5.,'external_torque_hard')])
+def test_joint_external_torque_switch_controls_soft_and_hard_checks(enabled,value,reason):
+    s=SafetySupervisor(ShadowConfig(limits=limits(joint_external_torque_protection_enabled=enabled)))
+    for t in range(0,101,10):
+        s.ingest(fb(t*MS,external_nm=(value,)*7),t*MS)
+    if enabled:
+        assert s.first_fault['reason']==reason
+    else:
+        assert s.fault is None and s.soft_since==[None]*7
+
+
+def test_joint_switch_does_not_disable_internal_torque_position_or_freshness():
+    cfg=ShadowConfig(limits=limits(joint_external_torque_protection_enabled=False,
+        raw_torque_hard_nm=(10.,)*7,internal_torque_hard_nm=(20.,)*7))
+    s=SafetySupervisor(cfg)
+    s.ingest(fb(external_nm=(100.,)*7,raw_external_nm=(100.,)*7),0)
+    assert s.fault is None
+    s.ingest(fb(MS,internal_nm=(21.,)*7),MS)
+    assert s.fault['reason']=='internal_torque_hard'
+    s=SafetySupervisor(cfg);s.ingest(fb(q_rad=(3.,)*7),0)
+    assert s.fault['reason']=='measured_joint_limit'
+    s=SafetySupervisor(cfg);s.ingest(fb(),0);s.poll(21*MS)
+    assert s.fault['reason']=='feedback_timeout'
+
+
+def test_joint_switch_is_explicit_and_legacy_configs_default_to_enabled():
+    assert Limits().joint_external_torque_protection_enabled
+    for value in [None,0,1,'false']:
+        with pytest.raises(ValueError,match='JSON boolean'):
+            limits(joint_external_torque_protection_enabled=value)
+    assert limits(joint_external_torque_protection_enabled=False,
+                  torque_hard_nm=None,torque_soft_nm=None,torque_release_nm=None).missing()==[]
+
+
 def test_goal_needs_actual_dwell_low_velocity_and_verification():
     g=GoalMonitor(joint_goal())
     assert g.update(fb(),0)["status"] == "GOAL_CANDIDATE"
@@ -342,12 +392,15 @@ def test_latched_soft_failure_still_records_hard_escalation_and_manual_stop():
 
 def test_independent_process_watches_when_parent_stops_producing(tmp_path):
     worker=ShadowProcess(ShadowConfig(),tmp_path/"monitor")
-    now=time.monotonic_ns();anchor=worker.origin_ns+(now-worker.origin_ns)//PERIOD_NS*PERIOD_NS
-    value=fb(now,frame=1)
-    worker.publish("feedback",value=value.__dict__)
-    for camera in ("d455","d405"):worker.publish("camera",name=camera,received_ns=now)
-    worker.publish("prediction",actions=np.zeros((100,7)).tolist(),metadata=dict(query_id=1,start_ns=anchor,
-                    observed_ns=anchor,available_ns=time.monotonic_ns(),run_id=worker.run_id))
+    # A lone startup frame can expire before the new process sees a ready tick.
+    # Supply a short stream first, then stop producing to exercise the watchdog.
+    for i in range(20):
+        now=time.monotonic_ns();anchor=worker.origin_ns+(now-worker.origin_ns)//PERIOD_NS*PERIOD_NS
+        worker.publish("feedback",value=fb(now,frame=i+1).__dict__)
+        for camera in ("d455","d405"):worker.publish("camera",name=camera,received_ns=now)
+        worker.publish("prediction",actions=np.zeros((100,7)).tolist(),metadata=dict(query_id=i+1,start_ns=anchor,
+                        observed_ns=anchor,available_ns=time.monotonic_ns(),run_id=worker.run_id))
+        time.sleep(.005)
     time.sleep(.12)
     worker.close()
     report=json.loads((tmp_path/"monitor/report.json").read_text())

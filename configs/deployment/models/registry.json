@@ -1,0 +1,1614 @@
+{
+  "schema_version": "deployment_model_registry_v1",
+  "models": {
+    "act": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true,
+        "_comments": {
+          "contact_latent_mode": "可选zero或prior：zero使用零接触隐变量；prior使用条件先验均值。仅Contact支持prior；ACT/Motion等须zero。",
+          "deterministic_prior": "当前只接受true，不随机采样prior；仅在Contact的prior模式参与实际计算。",
+          "current_model": "当前contact条目是模型库2的zero版本，不会自动替换成Contact-prior模型；需连同对应权重/manifest另登记。"
+        }
+      },
+      "manifest": "act_sensor55_ah20_seed0.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/1mm_x14y08_55_v3_20261026/01_action_early_stop/01_act_none_no_history_zero/best.pt",
+      "_comments": {
+        "manifest": "checkpoint的输入、历史、架构等核对配置；实际归一化和训练配置由权重加载。",
+        "checkpoint": "所选权重路径，启动实机前校验与manifest中的SHA256一致。"
+      }
+    },
+    "contact": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true,
+        "_comments": {
+          "contact_latent_mode": "可选zero或prior：zero使用零接触隐变量；prior使用条件先验均值。仅Contact支持prior；ACT/Motion等须zero。",
+          "deterministic_prior": "当前只接受true，不随机采样prior；仅在Contact的prior模式参与实际计算。",
+          "current_model": "当前contact条目是模型库2的zero版本，不会自动替换成Contact-prior模型；需连同对应权重/manifest另登记。"
+        }
+      },
+      "manifest": "contact_sensor55_ah20_seed0.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/ForceAwareACT/outputs/1mm_x14y08_55_wrench6_v1/runs/contact_wrench6_ah20_fh20_seed0_b8_es3000_p20_r001/best.pt",
+      "_comments": {
+        "manifest": "checkpoint的输入、历史、架构等核对配置；实际归一化和训练配置由权重加载。",
+        "checkpoint": "所选权重路径，启动实机前校验与manifest中的SHA256一致。"
+      }
+    },
+    "act_chunk20": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true,
+        "_comments": {
+          "contact_latent_mode": "可选zero或prior：zero使用零接触隐变量；prior使用条件先验均值。仅Contact支持prior；ACT/Motion等须zero。",
+          "deterministic_prior": "当前只接受true，不随机采样prior；仅在Contact的prior模式参与实际计算。",
+          "current_model": "当前contact条目是模型库2的zero版本，不会自动替换成Contact-prior模型；需连同对应权重/manifest另登记。"
+        }
+      },
+      "manifest": "act_sensor55_ah20_seed0.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/1mm_x14y08_55_v3_20261026/01_action_early_stop/01_act_none_no_history_zero/best.pt",
+      "_comments": {
+        "manifest": "checkpoint的输入、历史、架构等核对配置；实际归一化和训练配置由权重加载。",
+        "checkpoint": "所选权重路径，启动实机前校验与manifest中的SHA256一致。"
+      }
+    },
+    "act_chunk10": {
+      "manifest": "act_sensor55_ah10_seed0.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/1mm_x14y08_55_v3_20261026/07_act_chunk_ablation/22_act_chunk10/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "model_library_id": 22,
+        "action_window": "10步×10ms；预测窗口与推理频率、执行频率分别设置。",
+        "aggregation_window": "公共execution.max_prediction_age_ms=action_horizon时，自动使用本模型chunk_len×10ms；若配置为数值毫秒，则取其与模型窗口的较小值。"
+      }
+    },
+    "act_chunk50": {
+      "manifest": "act_sensor55_ah50_seed0.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/1mm_x14y08_55_v3_20261026/07_act_chunk_ablation/23_act_chunk50/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "model_library_id": 23,
+        "action_window": "50步×10ms；预测窗口与推理频率、执行频率分别设置。",
+        "aggregation_window": "公共execution.max_prediction_age_ms=action_horizon时，自动使用本模型chunk_len×10ms；若配置为数值毫秒，则取其与模型窗口的较小值。"
+      }
+    },
+    "act_chunk100": {
+      "manifest": "act_sensor55_ah100_seed0.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/1mm_x14y08_55_v3_20261026/07_act_chunk_ablation/24_act_chunk100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "model_library_id": 24,
+        "action_window": "100步×10ms；预测窗口与推理频率、执行频率分别设置。",
+        "aggregation_window": "公共execution.max_prediction_age_ms=action_horizon时，自动使用本模型chunk_len×10ms；若配置为数值毫秒，则取其与模型窗口的较小值。"
+      }
+    },
+    "act_chunk200": {
+      "manifest": "act_sensor55_ah200_seed0.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/1mm_x14y08_55_v3_20261026/07_act_chunk_ablation/25_act_chunk200/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "model_library_id": 25,
+        "action_window": "200步×10ms；预测窗口与推理频率、执行频率分别设置。",
+        "aggregation_window": "公共execution.max_prediction_age_ms=action_horizon时，自动使用本模型chunk_len×10ms；若配置为数值毫秒，则取其与模型窗口的较小值。"
+      }
+    },
+    "act_best_full": {
+      "manifest": "act_sensor55_best_full_20261027.json",
+      "checkpoint": "/home/shutiao/tianji_deployment/ForceAwareACT/checkpoints/act_dropout_lr_20261027/best_full.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "selection": "validation_full_first_action_mean_flange_position_error_mm",
+        "global_step": 24000,
+        "experiment": "dropout=0; base lr=3e-6; continuation=cosine"
+      }
+    },
+    "act_best_start": {
+      "manifest": "act_sensor55_best_start_20261027.json",
+      "checkpoint": "/home/shutiao/tianji_deployment/ForceAwareACT/checkpoints/act_dropout_lr_20261027/best_start.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "selection": "validation_first_2s_first_action_mean_flange_position_error_mm",
+        "global_step": 23000,
+        "experiment": "dropout=0; base lr=3e-6; continuation=constant"
+      }
+    },
+    "act_d455_chunk100": {
+      "manifest": "act_sensor55_d455_ah100_seed0.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/ForceAwareACT/outputs/1mm_x14y08_55_act_d455_ah100_v1/20261028_171012/runs/act_d455_ah100_seed0_b8_es3000_p20_r001/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "camera_input": "仅D455 RGB + 七关节角；不启动、不等待D405。传感器六维力仍用于保护和HUD，不输入ACT。",
+        "action_window": "100步×10ms；与act_chunk100的相机数量不同，使用本checkpoint保存的归一化。"
+      }
+    },
+    "contact_dual_h20x10_f20x10_chunk100": {
+      "manifest": "contact_sensor55_dual_h20x10_f20x10_ah100_20261029.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/1mm_x14y08_55_v3_20261029_ah100/models/02_contact_zero_dual_h20x10_f20x10_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "library": "20261029_ah100; model 2",
+        "input": "dual; h20x10; f20x10; wrench6 right_ft_measurement",
+        "query_hz": "可用 --query-hz 50 或 --query-hz 100 显式选择ACT/Contact推理频率；执行仍100Hz。依据本模型的离线耗时及实时超期统计选择。",
+        "force_prediction": "模型预测力仅作诊断记录；保护继续使用同帧补偿/去皮后的实际六维力。"
+      }
+    },
+    "contact_dual_h4x50_f20x10_chunk100": {
+      "manifest": "contact_sensor55_dual_h4x50_f20x10_ah100_20261029.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/1mm_x14y08_55_v3_20261029_ah100/models/03_contact_zero_dual_h4x50_f20x10_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "library": "20261029_ah100; model 3",
+        "input": "dual; h4x50; f20x10; wrench6 right_ft_measurement",
+        "query_hz": "可用 --query-hz 50 或 --query-hz 100 显式选择ACT/Contact推理频率；执行仍100Hz。依据本模型的离线耗时及实时超期统计选择。",
+        "force_prediction": "模型预测力仅作诊断记录；保护继续使用同帧补偿/去皮后的实际六维力。"
+      }
+    },
+    "contact_d455_h20x10_f20x10_chunk100": {
+      "manifest": "contact_sensor55_d455_h20x10_f20x10_ah100_20261029.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/1mm_x14y08_55_v3_20261029_ah100/models/04_contact_zero_d455_h20x10_f20x10_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "library": "20261029_ah100; model 4",
+        "input": "d455; h20x10; f20x10; wrench6 right_ft_measurement",
+        "query_hz": "可用 --query-hz 50 或 --query-hz 100 显式选择ACT/Contact推理频率；执行仍100Hz。依据本模型的离线耗时及实时超期统计选择。",
+        "force_prediction": "模型预测力仅作诊断记录；保护继续使用同帧补偿/去皮后的实际六维力。"
+      }
+    },
+    "contact_d455_h4x50_f20x10_chunk100": {
+      "manifest": "contact_sensor55_d455_h4x50_f20x10_ah100_20261029.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/1mm_x14y08_55_v3_20261029_ah100/models/05_contact_zero_d455_h4x50_f20x10_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "library": "20261029_ah100; model 5",
+        "input": "d455; h4x50; f20x10; wrench6 right_ft_measurement",
+        "query_hz": "可用 --query-hz 50 或 --query-hz 100 显式选择ACT/Contact推理频率；执行仍100Hz。依据本模型的离线耗时及实时超期统计选择。",
+        "force_prediction": "模型预测力仅作诊断记录；保护继续使用同帧补偿/去皮后的实际六维力。"
+      }
+    },
+    "contact_dual_h4x50_f4x50_chunk100": {
+      "manifest": "contact_sensor55_dual_h4x50_f4x50_ah100_20261029.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/1mm_x14y08_55_v3_20261029_ah100/models/06_contact_zero_dual_h4x50_f4x50_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "library": "20261029_ah100; model 6",
+        "input": "dual; h4x50; f4x50; wrench6 right_ft_measurement",
+        "query_hz": "可用 --query-hz 50 或 --query-hz 100 显式选择ACT/Contact推理频率；执行仍100Hz。依据本模型的离线耗时及实时超期统计选择。",
+        "force_prediction": "模型预测力仅作诊断记录；保护继续使用同帧补偿/去皮后的实际六维力。"
+      }
+    },
+    "contact_d455_h4x50_f4x50_chunk100": {
+      "manifest": "contact_sensor55_d455_h4x50_f4x50_ah100_20261029.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/1mm_x14y08_55_v3_20261029_ah100/models/07_contact_zero_d455_h4x50_f4x50_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "library": "20261029_ah100; model 7",
+        "input": "d455; h4x50; f4x50; wrench6 right_ft_measurement",
+        "query_hz": "可用 --query-hz 50 或 --query-hz 100 显式选择ACT/Contact推理频率；执行仍100Hz。依据本模型的离线耗时及实时超期统计选择。",
+        "force_prediction": "模型预测力仅作诊断记录；保护继续使用同帧补偿/去皮后的实际六维力。"
+      }
+    },
+    "act_5points_dual_chunk100": {
+      "manifest": "act_5points_dual_ah100_20261102.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261030_act_ah100/models/01_act_dual_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "dataset": "59 episodes; five goals; 40/10/9 split. Model infers from RGB and measured qpos. --goal-id selects completion monitoring only.",
+        "cameras": "D455 then D405",
+        "action": "100 absolute joint-position targets, rad, 100Hz; 1000ms validity"
+      }
+    },
+    "act_5points_d455_chunk100": {
+      "manifest": "act_5points_d455_ah100_20261102.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261030_act_ah100/models/02_act_d455_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "dataset": "59 episodes; five goals; 40/10/9 split. Model infers from RGB and measured qpos. --goal-id selects completion monitoring only.",
+        "cameras": "D455 only",
+        "action": "100 absolute joint-position targets, rad, 100Hz; 1000ms validity"
+      }
+    },
+    "contact_5points_dual_h20x10_f20x10_chunk100_nodb": {
+      "manifest": "fivepoints59_nodb_contact_zero_dual_h20x10_f20x10_ah100_20261104.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261104_no_deadband/models/01_contact_zero_dual_h20x10_f20x10_ah100_no_deadband/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "dataset": "5points_x12_59_v3_20261104_no_deadband; 59 episodes; 40/10/9 split",
+        "model_kind": "contact",
+        "model_library_id": 1,
+        "checkpoint": "Verified best.pt action checkpoint only; archive best_force/best_moment metrics refer to other training steps and are not this weight.",
+        "input": "Raw compensated and tared sensor wrench6; model has no deadband. Normalization and history/future packing follow this checkpoint.",
+        "frequency": "--query-hz supports 50/100; execution 100Hz. Actual sustained query timing requires live read-only verification."
+      }
+    },
+    "contact_5points_dual_h4x50_f4x50_chunk100_nodb": {
+      "manifest": "fivepoints59_nodb_contact_zero_dual_h4x50_f4x50_ah100_20261104.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261104_no_deadband/models/02_contact_zero_dual_h4x50_f4x50_ah100_no_deadband/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "dataset": "5points_x12_59_v3_20261104_no_deadband; 59 episodes; 40/10/9 split",
+        "model_kind": "contact",
+        "model_library_id": 2,
+        "checkpoint": "Verified best.pt action checkpoint only; archive best_force/best_moment metrics refer to other training steps and are not this weight.",
+        "input": "Raw compensated and tared sensor wrench6; model has no deadband. Normalization and history/future packing follow this checkpoint.",
+        "frequency": "--query-hz supports 50/100; execution 100Hz. Actual sustained query timing requires live read-only verification."
+      }
+    },
+    "contact_5points_d455_h20x10_f20x10_chunk100_nodb": {
+      "manifest": "fivepoints59_nodb_contact_zero_d455_h20x10_f20x10_ah100_20261104.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261104_no_deadband/models/03_contact_zero_d455_h20x10_f20x10_ah100_no_deadband/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "dataset": "5points_x12_59_v3_20261104_no_deadband; 59 episodes; 40/10/9 split",
+        "model_kind": "contact",
+        "model_library_id": 3,
+        "checkpoint": "Verified best.pt action checkpoint only; archive best_force/best_moment metrics refer to other training steps and are not this weight.",
+        "input": "Raw compensated and tared sensor wrench6; model has no deadband. Normalization and history/future packing follow this checkpoint.",
+        "frequency": "--query-hz supports 50/100; execution 100Hz. Actual sustained query timing requires live read-only verification."
+      }
+    },
+    "contact_5points_d455_h4x50_f4x50_chunk100_nodb": {
+      "manifest": "fivepoints59_nodb_contact_zero_d455_h4x50_f4x50_ah100_20261104.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261104_no_deadband/models/04_contact_zero_d455_h4x50_f4x50_ah100_no_deadband/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "dataset": "5points_x12_59_v3_20261104_no_deadband; 59 episodes; 40/10/9 split",
+        "model_kind": "contact",
+        "model_library_id": 4,
+        "checkpoint": "Verified best.pt action checkpoint only; archive best_force/best_moment metrics refer to other training steps and are not this weight.",
+        "input": "Raw compensated and tared sensor wrench6; model has no deadband. Normalization and history/future packing follow this checkpoint.",
+        "frequency": "--query-hz supports 50/100; execution 100Hz. Actual sustained query timing requires live read-only verification."
+      }
+    },
+    "motion_5points_dual_h20x10_f20x10_chunk100_nodb": {
+      "manifest": "fivepoints59_nodb_motion_dual_h20x10_f20x10_ah100_20261104.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261104_no_deadband/models/05_motion_dual_h20x10_f20x10_ah100_no_deadband/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "dataset": "5points_x12_59_v3_20261104_no_deadband; 59 episodes; 40/10/9 split",
+        "model_kind": "motion",
+        "model_library_id": 5,
+        "checkpoint": "Verified best.pt action checkpoint only; archive best_force/best_moment metrics refer to other training steps and are not this weight.",
+        "input": "Raw compensated and tared sensor wrench6; model has no deadband. Normalization and history/future packing follow this checkpoint.",
+        "frequency": "--query-hz supports 50/100; execution 100Hz. Actual sustained query timing requires live read-only verification."
+      }
+    },
+    "motion_5points_dual_h4x50_f4x50_chunk100_nodb": {
+      "manifest": "fivepoints59_nodb_motion_dual_h4x50_f4x50_ah100_20261104.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261104_no_deadband/models/06_motion_dual_h4x50_f4x50_ah100_no_deadband/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "dataset": "5points_x12_59_v3_20261104_no_deadband; 59 episodes; 40/10/9 split",
+        "model_kind": "motion",
+        "model_library_id": 6,
+        "checkpoint": "Verified best.pt action checkpoint only; archive best_force/best_moment metrics refer to other training steps and are not this weight.",
+        "input": "Raw compensated and tared sensor wrench6; model has no deadband. Normalization and history/future packing follow this checkpoint.",
+        "frequency": "--query-hz supports 50/100; execution 100Hz. Actual sustained query timing requires live read-only verification."
+      }
+    },
+    "motion_5points_d455_h20x10_f20x10_chunk100_nodb": {
+      "manifest": "fivepoints59_nodb_motion_d455_h20x10_f20x10_ah100_20261104.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261104_no_deadband/models/07_motion_d455_h20x10_f20x10_ah100_no_deadband/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "dataset": "5points_x12_59_v3_20261104_no_deadband; 59 episodes; 40/10/9 split",
+        "model_kind": "motion",
+        "model_library_id": 7,
+        "checkpoint": "Verified best.pt action checkpoint only; archive best_force/best_moment metrics refer to other training steps and are not this weight.",
+        "input": "Raw compensated and tared sensor wrench6; model has no deadband. Normalization and history/future packing follow this checkpoint.",
+        "frequency": "--query-hz supports 50/100; execution 100Hz. Actual sustained query timing requires live read-only verification."
+      }
+    },
+    "motion_5points_d455_h4x50_f4x50_chunk100_nodb": {
+      "manifest": "fivepoints59_nodb_motion_d455_h4x50_f4x50_ah100_20261104.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261104_no_deadband/models/08_motion_d455_h4x50_f4x50_ah100_no_deadband/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "dataset": "5points_x12_59_v3_20261104_no_deadband; 59 episodes; 40/10/9 split",
+        "model_kind": "motion",
+        "model_library_id": 8,
+        "checkpoint": "Verified best.pt action checkpoint only; archive best_force/best_moment metrics refer to other training steps and are not this weight.",
+        "input": "Raw compensated and tared sensor wrench6; model has no deadband. Normalization and history/future packing follow this checkpoint.",
+        "frequency": "--query-hz supports 50/100; execution 100Hz. Actual sustained query timing requires live read-only verification."
+      }
+    },
+    "contact_hole_to_peg_dual_h20x10_f20x10_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/01_contact_zero_dual_h20x10_f20x10/best.pt",
+      "manifest": "hole_to_peg_25points50/01_contact_dual_h20x10_f20x10_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/01_contact_zero_dual_h20x10_f20x10/best_force.pt",
+          "manifest": "hole_to_peg_25points50/01_contact_dual_h20x10_f20x10_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/01_contact_zero_dual_h20x10_f20x10/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/01_contact_dual_h20x10_f20x10_moment.json"
+        }
+      }
+    },
+    "contact_hole_to_peg_dual_h4x50_f4x50_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/02_contact_zero_dual_h4x50_f4x50/best.pt",
+      "manifest": "hole_to_peg_25points50/02_contact_dual_h4x50_f4x50_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/02_contact_zero_dual_h4x50_f4x50/best_force.pt",
+          "manifest": "hole_to_peg_25points50/02_contact_dual_h4x50_f4x50_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/02_contact_zero_dual_h4x50_f4x50/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/02_contact_dual_h4x50_f4x50_moment.json"
+        }
+      }
+    },
+    "contact_hole_to_peg_d455_h20x10_f20x10_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/03_contact_zero_d455_h20x10_f20x10/best.pt",
+      "manifest": "hole_to_peg_25points50/03_contact_d455_h20x10_f20x10_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/03_contact_zero_d455_h20x10_f20x10/best_force.pt",
+          "manifest": "hole_to_peg_25points50/03_contact_d455_h20x10_f20x10_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/03_contact_zero_d455_h20x10_f20x10/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/03_contact_d455_h20x10_f20x10_moment.json"
+        }
+      }
+    },
+    "contact_hole_to_peg_d455_h4x50_f4x50_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/04_contact_zero_d455_h4x50_f4x50/best.pt",
+      "manifest": "hole_to_peg_25points50/04_contact_d455_h4x50_f4x50_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/04_contact_zero_d455_h4x50_f4x50/best_force.pt",
+          "manifest": "hole_to_peg_25points50/04_contact_d455_h4x50_f4x50_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/04_contact_zero_d455_h4x50_f4x50/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/04_contact_d455_h4x50_f4x50_moment.json"
+        }
+      }
+    },
+    "motion_hole_to_peg_dual_h20x10_f20x10_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/05_motion_dual_h20x10_f20x10/best.pt",
+      "manifest": "hole_to_peg_25points50/05_motion_dual_h20x10_f20x10_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/05_motion_dual_h20x10_f20x10/best_force.pt",
+          "manifest": "hole_to_peg_25points50/05_motion_dual_h20x10_f20x10_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/05_motion_dual_h20x10_f20x10/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/05_motion_dual_h20x10_f20x10_moment.json"
+        }
+      }
+    },
+    "motion_hole_to_peg_dual_h4x50_f4x50_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/06_motion_dual_h4x50_f4x50/best.pt",
+      "manifest": "hole_to_peg_25points50/06_motion_dual_h4x50_f4x50_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/06_motion_dual_h4x50_f4x50/best_force.pt",
+          "manifest": "hole_to_peg_25points50/06_motion_dual_h4x50_f4x50_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/06_motion_dual_h4x50_f4x50/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/06_motion_dual_h4x50_f4x50_moment.json"
+        }
+      }
+    },
+    "motion_hole_to_peg_d455_h20x10_f20x10_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/07_motion_d455_h20x10_f20x10/best.pt",
+      "manifest": "hole_to_peg_25points50/07_motion_d455_h20x10_f20x10_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/07_motion_d455_h20x10_f20x10/best_force.pt",
+          "manifest": "hole_to_peg_25points50/07_motion_d455_h20x10_f20x10_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/07_motion_d455_h20x10_f20x10/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/07_motion_d455_h20x10_f20x10_moment.json"
+        }
+      }
+    },
+    "motion_hole_to_peg_d455_h4x50_f4x50_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/08_motion_d455_h4x50_f4x50/best.pt",
+      "manifest": "hole_to_peg_25points50/08_motion_d455_h4x50_f4x50_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/08_motion_d455_h4x50_f4x50/best_force.pt",
+          "manifest": "hole_to_peg_25points50/08_motion_d455_h4x50_f4x50_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/08_motion_d455_h4x50_f4x50/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/08_motion_d455_h4x50_f4x50_moment.json"
+        }
+      }
+    },
+    "act_hole_to_peg_dual_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/09_act_dual/best.pt",
+      "manifest": "hole_to_peg_25points50/09_act_dual_action.json"
+    },
+    "act_hole_to_peg_d455_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/10_act_d455/best.pt",
+      "manifest": "hole_to_peg_25points50/10_act_d455_action.json"
+    },
+    "contact_htp_dual_h20x10_f20x10_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/01_contact_zero_dual_h20x10_f20x10/best.pt",
+      "manifest": "hole_to_peg_25points50/01_contact_dual_h20x10_f20x10_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/01_contact_zero_dual_h20x10_f20x10/best_force.pt",
+          "manifest": "hole_to_peg_25points50/01_contact_dual_h20x10_f20x10_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/01_contact_zero_dual_h20x10_f20x10/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/01_contact_dual_h20x10_f20x10_moment.json"
+        }
+      }
+    },
+    "contact_htp_dual_h4x50_f4x50_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/02_contact_zero_dual_h4x50_f4x50/best.pt",
+      "manifest": "hole_to_peg_25points50/02_contact_dual_h4x50_f4x50_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/02_contact_zero_dual_h4x50_f4x50/best_force.pt",
+          "manifest": "hole_to_peg_25points50/02_contact_dual_h4x50_f4x50_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/02_contact_zero_dual_h4x50_f4x50/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/02_contact_dual_h4x50_f4x50_moment.json"
+        }
+      }
+    },
+    "contact_htp_d455_h20x10_f20x10_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/03_contact_zero_d455_h20x10_f20x10/best.pt",
+      "manifest": "hole_to_peg_25points50/03_contact_d455_h20x10_f20x10_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/03_contact_zero_d455_h20x10_f20x10/best_force.pt",
+          "manifest": "hole_to_peg_25points50/03_contact_d455_h20x10_f20x10_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/03_contact_zero_d455_h20x10_f20x10/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/03_contact_d455_h20x10_f20x10_moment.json"
+        }
+      }
+    },
+    "contact_htp_d455_h4x50_f4x50_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/04_contact_zero_d455_h4x50_f4x50/best.pt",
+      "manifest": "hole_to_peg_25points50/04_contact_d455_h4x50_f4x50_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/04_contact_zero_d455_h4x50_f4x50/best_force.pt",
+          "manifest": "hole_to_peg_25points50/04_contact_d455_h4x50_f4x50_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/04_contact_zero_d455_h4x50_f4x50/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/04_contact_d455_h4x50_f4x50_moment.json"
+        }
+      }
+    },
+    "motion_htp_dual_h20x10_f20x10_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/05_motion_dual_h20x10_f20x10/best.pt",
+      "manifest": "hole_to_peg_25points50/05_motion_dual_h20x10_f20x10_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/05_motion_dual_h20x10_f20x10/best_force.pt",
+          "manifest": "hole_to_peg_25points50/05_motion_dual_h20x10_f20x10_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/05_motion_dual_h20x10_f20x10/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/05_motion_dual_h20x10_f20x10_moment.json"
+        }
+      }
+    },
+    "motion_htp_dual_h4x50_f4x50_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/06_motion_dual_h4x50_f4x50/best.pt",
+      "manifest": "hole_to_peg_25points50/06_motion_dual_h4x50_f4x50_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/06_motion_dual_h4x50_f4x50/best_force.pt",
+          "manifest": "hole_to_peg_25points50/06_motion_dual_h4x50_f4x50_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/06_motion_dual_h4x50_f4x50/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/06_motion_dual_h4x50_f4x50_moment.json"
+        }
+      }
+    },
+    "motion_htp_d455_h20x10_f20x10_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/07_motion_d455_h20x10_f20x10/best.pt",
+      "manifest": "hole_to_peg_25points50/07_motion_d455_h20x10_f20x10_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/07_motion_d455_h20x10_f20x10/best_force.pt",
+          "manifest": "hole_to_peg_25points50/07_motion_d455_h20x10_f20x10_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/07_motion_d455_h20x10_f20x10/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/07_motion_d455_h20x10_f20x10_moment.json"
+        }
+      }
+    },
+    "motion_htp_d455_h4x50_f4x50_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/08_motion_d455_h4x50_f4x50/best.pt",
+      "manifest": "hole_to_peg_25points50/08_motion_d455_h4x50_f4x50_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/08_motion_d455_h4x50_f4x50/best_force.pt",
+          "manifest": "hole_to_peg_25points50/08_motion_d455_h4x50_f4x50_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/08_motion_d455_h4x50_f4x50/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/08_motion_d455_h4x50_f4x50_moment.json"
+        }
+      }
+    },
+    "act_htp_dual_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/09_act_dual/best.pt",
+      "manifest": "hole_to_peg_25points50/09_act_dual_action.json"
+    },
+    "act_htp_d455_chunk100_nodb": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/10_act_d455/best.pt",
+      "manifest": "hole_to_peg_25points50/10_act_d455_action.json"
+    },
+    "contact_5points_dual_h20x10_f20x10_chunk100": {
+      "manifest": "fivepoints59_nodb_contact_zero_dual_h20x10_f20x10_ah100_20261104.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261104_no_deadband/models/01_contact_zero_dual_h20x10_f20x10_ah100_no_deadband/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "dataset": "5points_x12_59_v3_20261104_no_deadband; 59 episodes; 40/10/9 split",
+        "model_kind": "contact",
+        "model_library_id": 1,
+        "checkpoint": "Verified best.pt action checkpoint only; archive best_force/best_moment metrics refer to other training steps and are not this weight.",
+        "input": "Raw compensated and tared sensor wrench6; model has no deadband. Normalization and history/future packing follow this checkpoint.",
+        "frequency": "--query-hz supports 50/100; execution 100Hz. Actual sustained query timing requires live read-only verification."
+      }
+    },
+    "contact_5points_dual_h4x50_f4x50_chunk100": {
+      "manifest": "fivepoints59_nodb_contact_zero_dual_h4x50_f4x50_ah100_20261104.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261104_no_deadband/models/02_contact_zero_dual_h4x50_f4x50_ah100_no_deadband/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "dataset": "5points_x12_59_v3_20261104_no_deadband; 59 episodes; 40/10/9 split",
+        "model_kind": "contact",
+        "model_library_id": 2,
+        "checkpoint": "Verified best.pt action checkpoint only; archive best_force/best_moment metrics refer to other training steps and are not this weight.",
+        "input": "Raw compensated and tared sensor wrench6; model has no deadband. Normalization and history/future packing follow this checkpoint.",
+        "frequency": "--query-hz supports 50/100; execution 100Hz. Actual sustained query timing requires live read-only verification."
+      }
+    },
+    "contact_5points_d455_h20x10_f20x10_chunk100": {
+      "manifest": "fivepoints59_nodb_contact_zero_d455_h20x10_f20x10_ah100_20261104.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261104_no_deadband/models/03_contact_zero_d455_h20x10_f20x10_ah100_no_deadband/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "dataset": "5points_x12_59_v3_20261104_no_deadband; 59 episodes; 40/10/9 split",
+        "model_kind": "contact",
+        "model_library_id": 3,
+        "checkpoint": "Verified best.pt action checkpoint only; archive best_force/best_moment metrics refer to other training steps and are not this weight.",
+        "input": "Raw compensated and tared sensor wrench6; model has no deadband. Normalization and history/future packing follow this checkpoint.",
+        "frequency": "--query-hz supports 50/100; execution 100Hz. Actual sustained query timing requires live read-only verification."
+      }
+    },
+    "contact_5points_d455_h4x50_f4x50_chunk100": {
+      "manifest": "fivepoints59_nodb_contact_zero_d455_h4x50_f4x50_ah100_20261104.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261104_no_deadband/models/04_contact_zero_d455_h4x50_f4x50_ah100_no_deadband/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "dataset": "5points_x12_59_v3_20261104_no_deadband; 59 episodes; 40/10/9 split",
+        "model_kind": "contact",
+        "model_library_id": 4,
+        "checkpoint": "Verified best.pt action checkpoint only; archive best_force/best_moment metrics refer to other training steps and are not this weight.",
+        "input": "Raw compensated and tared sensor wrench6; model has no deadband. Normalization and history/future packing follow this checkpoint.",
+        "frequency": "--query-hz supports 50/100; execution 100Hz. Actual sustained query timing requires live read-only verification."
+      }
+    },
+    "motion_5points_dual_h20x10_f20x10_chunk100": {
+      "manifest": "fivepoints59_nodb_motion_dual_h20x10_f20x10_ah100_20261104.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261104_no_deadband/models/05_motion_dual_h20x10_f20x10_ah100_no_deadband/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "dataset": "5points_x12_59_v3_20261104_no_deadband; 59 episodes; 40/10/9 split",
+        "model_kind": "motion",
+        "model_library_id": 5,
+        "checkpoint": "Verified best.pt action checkpoint only; archive best_force/best_moment metrics refer to other training steps and are not this weight.",
+        "input": "Raw compensated and tared sensor wrench6; model has no deadband. Normalization and history/future packing follow this checkpoint.",
+        "frequency": "--query-hz supports 50/100; execution 100Hz. Actual sustained query timing requires live read-only verification."
+      }
+    },
+    "motion_5points_dual_h4x50_f4x50_chunk100": {
+      "manifest": "fivepoints59_nodb_motion_dual_h4x50_f4x50_ah100_20261104.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261104_no_deadband/models/06_motion_dual_h4x50_f4x50_ah100_no_deadband/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "dataset": "5points_x12_59_v3_20261104_no_deadband; 59 episodes; 40/10/9 split",
+        "model_kind": "motion",
+        "model_library_id": 6,
+        "checkpoint": "Verified best.pt action checkpoint only; archive best_force/best_moment metrics refer to other training steps and are not this weight.",
+        "input": "Raw compensated and tared sensor wrench6; model has no deadband. Normalization and history/future packing follow this checkpoint.",
+        "frequency": "--query-hz supports 50/100; execution 100Hz. Actual sustained query timing requires live read-only verification."
+      }
+    },
+    "motion_5points_d455_h20x10_f20x10_chunk100": {
+      "manifest": "fivepoints59_nodb_motion_d455_h20x10_f20x10_ah100_20261104.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261104_no_deadband/models/07_motion_d455_h20x10_f20x10_ah100_no_deadband/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "dataset": "5points_x12_59_v3_20261104_no_deadband; 59 episodes; 40/10/9 split",
+        "model_kind": "motion",
+        "model_library_id": 7,
+        "checkpoint": "Verified best.pt action checkpoint only; archive best_force/best_moment metrics refer to other training steps and are not this weight.",
+        "input": "Raw compensated and tared sensor wrench6; model has no deadband. Normalization and history/future packing follow this checkpoint.",
+        "frequency": "--query-hz supports 50/100; execution 100Hz. Actual sustained query timing requires live read-only verification."
+      }
+    },
+    "motion_5points_d455_h4x50_f4x50_chunk100": {
+      "manifest": "fivepoints59_nodb_motion_d455_h4x50_f4x50_ah100_20261104.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261104_no_deadband/models/08_motion_d455_h4x50_f4x50_ah100_no_deadband/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "dataset": "5points_x12_59_v3_20261104_no_deadband; 59 episodes; 40/10/9 split",
+        "model_kind": "motion",
+        "model_library_id": 8,
+        "checkpoint": "Verified best.pt action checkpoint only; archive best_force/best_moment metrics refer to other training steps and are not this weight.",
+        "input": "Raw compensated and tared sensor wrench6; model has no deadband. Normalization and history/future packing follow this checkpoint.",
+        "frequency": "--query-hz supports 50/100; execution 100Hz. Actual sustained query timing requires live read-only verification."
+      }
+    },
+    "contact_htp_dual_h20x10_f20x10_chunk100": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/01_contact_zero_dual_h20x10_f20x10/best.pt",
+      "manifest": "hole_to_peg_25points50/01_contact_dual_h20x10_f20x10_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/01_contact_zero_dual_h20x10_f20x10/best_force.pt",
+          "manifest": "hole_to_peg_25points50/01_contact_dual_h20x10_f20x10_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/01_contact_zero_dual_h20x10_f20x10/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/01_contact_dual_h20x10_f20x10_moment.json"
+        }
+      }
+    },
+    "contact_htp_dual_h4x50_f4x50_chunk100": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/02_contact_zero_dual_h4x50_f4x50/best.pt",
+      "manifest": "hole_to_peg_25points50/02_contact_dual_h4x50_f4x50_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/02_contact_zero_dual_h4x50_f4x50/best_force.pt",
+          "manifest": "hole_to_peg_25points50/02_contact_dual_h4x50_f4x50_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/02_contact_zero_dual_h4x50_f4x50/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/02_contact_dual_h4x50_f4x50_moment.json"
+        }
+      }
+    },
+    "contact_htp_d455_h20x10_f20x10_chunk100": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/03_contact_zero_d455_h20x10_f20x10/best.pt",
+      "manifest": "hole_to_peg_25points50/03_contact_d455_h20x10_f20x10_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/03_contact_zero_d455_h20x10_f20x10/best_force.pt",
+          "manifest": "hole_to_peg_25points50/03_contact_d455_h20x10_f20x10_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/03_contact_zero_d455_h20x10_f20x10/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/03_contact_d455_h20x10_f20x10_moment.json"
+        }
+      }
+    },
+    "contact_htp_d455_h4x50_f4x50_chunk100": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/04_contact_zero_d455_h4x50_f4x50/best.pt",
+      "manifest": "hole_to_peg_25points50/04_contact_d455_h4x50_f4x50_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/04_contact_zero_d455_h4x50_f4x50/best_force.pt",
+          "manifest": "hole_to_peg_25points50/04_contact_d455_h4x50_f4x50_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/04_contact_zero_d455_h4x50_f4x50/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/04_contact_d455_h4x50_f4x50_moment.json"
+        }
+      }
+    },
+    "motion_htp_dual_h20x10_f20x10_chunk100": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/05_motion_dual_h20x10_f20x10/best.pt",
+      "manifest": "hole_to_peg_25points50/05_motion_dual_h20x10_f20x10_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/05_motion_dual_h20x10_f20x10/best_force.pt",
+          "manifest": "hole_to_peg_25points50/05_motion_dual_h20x10_f20x10_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/05_motion_dual_h20x10_f20x10/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/05_motion_dual_h20x10_f20x10_moment.json"
+        }
+      }
+    },
+    "motion_htp_dual_h4x50_f4x50_chunk100": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/06_motion_dual_h4x50_f4x50/best.pt",
+      "manifest": "hole_to_peg_25points50/06_motion_dual_h4x50_f4x50_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/06_motion_dual_h4x50_f4x50/best_force.pt",
+          "manifest": "hole_to_peg_25points50/06_motion_dual_h4x50_f4x50_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/06_motion_dual_h4x50_f4x50/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/06_motion_dual_h4x50_f4x50_moment.json"
+        }
+      }
+    },
+    "motion_htp_d455_h20x10_f20x10_chunk100": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/07_motion_d455_h20x10_f20x10/best.pt",
+      "manifest": "hole_to_peg_25points50/07_motion_d455_h20x10_f20x10_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/07_motion_d455_h20x10_f20x10/best_force.pt",
+          "manifest": "hole_to_peg_25points50/07_motion_d455_h20x10_f20x10_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/07_motion_d455_h20x10_f20x10/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/07_motion_d455_h20x10_f20x10_moment.json"
+        }
+      }
+    },
+    "motion_htp_d455_h4x50_f4x50_chunk100": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/08_motion_d455_h4x50_f4x50/best.pt",
+      "manifest": "hole_to_peg_25points50/08_motion_d455_h4x50_f4x50_action.json",
+      "checkpoints": {
+        "force": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/08_motion_d455_h4x50_f4x50/best_force.pt",
+          "manifest": "hole_to_peg_25points50/08_motion_d455_h4x50_f4x50_force.json"
+        },
+        "moment": {
+          "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/08_motion_d455_h4x50_f4x50/best_moment.pt",
+          "manifest": "hole_to_peg_25points50/08_motion_d455_h4x50_f4x50_moment.json"
+        }
+      }
+    },
+    "act_htp_dual_chunk100": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/09_act_dual/best.pt",
+      "manifest": "hole_to_peg_25points50/09_act_dual_action.json"
+    },
+    "act_htp_d455_chunk100": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_to_peg_25points50_no_deadband_20261104/models/10_act_d455/best.pt",
+      "manifest": "hole_to_peg_25points50/10_act_d455_action.json"
+    },
+    "act_5points_dual_chunk100_dropout0p00": {
+      "manifest": "fivepoints59_dropout/01_act_dual_dropout0p00_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/01_act_dual_dropout0p00_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.0；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "act_5points_d455_chunk100_dropout0p00": {
+      "manifest": "fivepoints59_dropout/02_act_d455_dropout0p00_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/02_act_d455_dropout0p00_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.0；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "contact_5points_dual_h20x10_f20x10_chunk100_dropout0p00": {
+      "manifest": "fivepoints59_dropout/03_contact_zero_dual_h20x10_f20x10_dropout0p00_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/03_contact_zero_dual_h20x10_f20x10_dropout0p00_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.0；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "contact_5points_dual_h4x50_f4x50_chunk100_dropout0p00": {
+      "manifest": "fivepoints59_dropout/04_contact_zero_dual_h4x50_f4x50_dropout0p00_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/04_contact_zero_dual_h4x50_f4x50_dropout0p00_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.0；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "contact_5points_d455_h20x10_f20x10_chunk100_dropout0p00": {
+      "manifest": "fivepoints59_dropout/05_contact_zero_d455_h20x10_f20x10_dropout0p00_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/05_contact_zero_d455_h20x10_f20x10_dropout0p00_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.0；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "contact_5points_d455_h4x50_f4x50_chunk100_dropout0p00": {
+      "manifest": "fivepoints59_dropout/06_contact_zero_d455_h4x50_f4x50_dropout0p00_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/06_contact_zero_d455_h4x50_f4x50_dropout0p00_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.0；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "motion_5points_dual_h20x10_f20x10_chunk100_dropout0p00": {
+      "manifest": "fivepoints59_dropout/07_motion_dual_h20x10_f20x10_dropout0p00_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/07_motion_dual_h20x10_f20x10_dropout0p00_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.0；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "motion_5points_dual_h4x50_f4x50_chunk100_dropout0p00": {
+      "manifest": "fivepoints59_dropout/08_motion_dual_h4x50_f4x50_dropout0p00_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/08_motion_dual_h4x50_f4x50_dropout0p00_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.0；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "motion_5points_d455_h20x10_f20x10_chunk100_dropout0p00": {
+      "manifest": "fivepoints59_dropout/09_motion_d455_h20x10_f20x10_dropout0p00_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/09_motion_d455_h20x10_f20x10_dropout0p00_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.0；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "motion_5points_d455_h4x50_f4x50_chunk100_dropout0p00": {
+      "manifest": "fivepoints59_dropout/10_motion_d455_h4x50_f4x50_dropout0p00_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/10_motion_d455_h4x50_f4x50_dropout0p00_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.0；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "act_5points_dual_chunk100_dropout0p01": {
+      "manifest": "fivepoints59_dropout/11_act_dual_dropout0p01_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/11_act_dual_dropout0p01_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.01；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "act_5points_d455_chunk100_dropout0p01": {
+      "manifest": "fivepoints59_dropout/12_act_d455_dropout0p01_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/12_act_d455_dropout0p01_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.01；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "contact_5points_dual_h20x10_f20x10_chunk100_dropout0p01": {
+      "manifest": "fivepoints59_dropout/13_contact_zero_dual_h20x10_f20x10_dropout0p01_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/13_contact_zero_dual_h20x10_f20x10_dropout0p01_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.01；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "contact_5points_dual_h4x50_f4x50_chunk100_dropout0p01": {
+      "manifest": "fivepoints59_dropout/14_contact_zero_dual_h4x50_f4x50_dropout0p01_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/14_contact_zero_dual_h4x50_f4x50_dropout0p01_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.01；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "contact_5points_d455_h20x10_f20x10_chunk100_dropout0p01": {
+      "manifest": "fivepoints59_dropout/15_contact_zero_d455_h20x10_f20x10_dropout0p01_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/15_contact_zero_d455_h20x10_f20x10_dropout0p01_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.01；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "contact_5points_d455_h4x50_f4x50_chunk100_dropout0p01": {
+      "manifest": "fivepoints59_dropout/16_contact_zero_d455_h4x50_f4x50_dropout0p01_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/16_contact_zero_d455_h4x50_f4x50_dropout0p01_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.01；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "motion_5points_dual_h20x10_f20x10_chunk100_dropout0p01": {
+      "manifest": "fivepoints59_dropout/17_motion_dual_h20x10_f20x10_dropout0p01_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/17_motion_dual_h20x10_f20x10_dropout0p01_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.01；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "motion_5points_dual_h4x50_f4x50_chunk100_dropout0p01": {
+      "manifest": "fivepoints59_dropout/18_motion_dual_h4x50_f4x50_dropout0p01_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/18_motion_dual_h4x50_f4x50_dropout0p01_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.01；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "motion_5points_d455_h20x10_f20x10_chunk100_dropout0p01": {
+      "manifest": "fivepoints59_dropout/19_motion_d455_h20x10_f20x10_dropout0p01_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/19_motion_d455_h20x10_f20x10_dropout0p01_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.01；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "motion_5points_d455_h4x50_f4x50_chunk100_dropout0p01": {
+      "manifest": "fivepoints59_dropout/20_motion_d455_h4x50_f4x50_dropout0p01_ah100_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/5points_x12_59_v3_20261105_dropout/models/20_motion_d455_h4x50_f4x50_dropout0p01_ah100/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "_comments": {
+        "training_dropout": "训练dropout=0.01；推理使用eval()，不启用随机dropout。",
+        "checkpoint_selection": "本库仅归档best.pt，支持action；force/moment不自动回退。",
+        "query_hz": "支持--query-hz 50/100；100Hz执行，chunk100对应1秒动作窗口。"
+      }
+    },
+    "act_htp_dual_chunk100_long": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/training_runs/hole_to_peg_act_dual_long_seed0_no_deadband_20261107_v1/run/best.pt",
+      "manifest": "hole_to_peg_25points50/act_dual_long_20261107_action.json"
+    },
+    "act_htp_dual_chunk100_fair_seed0": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_peg_dual_fair_20261109_v1/runs/act_seed0/best.pt",
+      "manifest": "hole_to_peg_25points50/fair_act_seed0_action.json"
+    },
+    "act_htp_dual_chunk100_fair_seed1": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_peg_dual_fair_20261109_v1/runs/act_seed1/best.pt",
+      "manifest": "hole_to_peg_25points50/fair_act_seed1_action.json"
+    },
+    "contact_htp_dual_h20x10_f20x10_chunk100_fair_seed0": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_peg_dual_fair_20261109_v1/runs/contact_seed0/best.pt",
+      "manifest": "hole_to_peg_25points50/fair_contact_seed0_action.json"
+    },
+    "contact_htp_dual_h20x10_f20x10_chunk100_fair_seed1": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_peg_dual_fair_20261109_v1/runs/contact_seed1/best.pt",
+      "manifest": "hole_to_peg_25points50/fair_contact_seed1_action.json"
+    },
+    "act_htp_dual_chunk100_fair_seed2": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_peg_dual_fair_20261109_v1/runs/act_seed2/best.pt",
+      "manifest": "hole_to_peg_25points50/fair_act_seed2_action.json"
+    },
+    "contact_htp_dual_h20x10_f20x10_chunk100_fair_seed2": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_peg_dual_fair_20261109_v1/runs/contact_seed2/best.pt",
+      "manifest": "hole_to_peg_25points50/fair_contact_seed2_action.json"
+    },
+    "act_htp_dual_chunk100_fair_seed3": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_peg_dual_fair_20261109_v1/runs/act_seed3/best.pt",
+      "manifest": "hole_to_peg_25points50/fair_act_seed3_action.json"
+    },
+    "contact_htp_dual_h20x10_f20x10_chunk100_fair_seed3": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_peg_dual_fair_20261109_v1/runs/contact_seed3/best.pt",
+      "manifest": "hole_to_peg_25points50/fair_contact_seed3_action.json"
+    },
+    "act_wwb_dual_chunk100_seed0": {
+      "manifest": "wipe_whiteboard55/act_chunk100_seed0_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wipe_whiteboard55_dual_seed0_20261117_v1/runs/act_seed0/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "contact_wwb_dual_h20x10_f20x10_chunk100_seed0": {
+      "manifest": "wipe_whiteboard55/contact_chunk100_seed0_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wipe_whiteboard55_dual_seed0_20261117_v1/runs/contact_seed0/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "act_wwb_dual_chunk200_seed0": {
+      "manifest": "wipe_whiteboard55/act_chunk200_seed0_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wipe_whiteboard55_dual_chunk200_seed0_20261117_v1/runs/act_seed0/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "contact_wwb_dual_h20x10_f20x10_chunk200_seed0": {
+      "manifest": "wipe_whiteboard55/contact_chunk200_seed0_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wipe_whiteboard55_dual_chunk200_seed0_20261117_v1/runs/contact_seed0/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "act_wwb_dual_chunk100_seed1": {
+      "manifest": "wipe_whiteboard55/act_chunk100_seed1_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wipe_whiteboard55_dual_seed0_20261117_v1/seed1/runs/act_seed1/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "contact_wwb_dual_h20x10_f20x10_chunk100_seed1": {
+      "manifest": "wipe_whiteboard55/contact_chunk100_seed1_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wipe_whiteboard55_dual_seed0_20261117_v1/seed1/runs/contact_seed1/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "act_wwb_d455_chunk100_seed0": {
+      "manifest": "wipe_whiteboard55/act_d455_chunk100_seed0_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wipe_whiteboard55_d455_chunk100_seed0_20261118_v1/runs/act_seed0/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "contact_wwb_d455_h20x10_f20x10_chunk100_seed0": {
+      "manifest": "wipe_whiteboard55/contact_d455_chunk100_seed0_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wipe_whiteboard55_d455_chunk100_seed0_20261118_v1/runs/contact_seed0/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "act_wwb_dual_chunk100_seed2": {
+      "manifest": "wipe_whiteboard55/act_chunk100_seed2_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wipe_whiteboard55_dual_seed0_20261117_v1/seed2/runs/act_seed2/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "contact_wwb_dual_h20x10_f20x10_chunk100_seed2": {
+      "manifest": "wipe_whiteboard55/contact_chunk100_seed2_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wipe_whiteboard55_dual_seed0_20261117_v1/seed2/runs/contact_seed2/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "act_wwb50_dual_chunk100_seed0": {
+      "manifest": "wipe_whiteboard_5positions50/act_chunk100_seed0_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wwb50_5positions_dual_chunk100_seeds0123_20261120_v1/runs/act_seed0/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "act_wwb50_dual_chunk100_seed1": {
+      "manifest": "wipe_whiteboard_5positions50/act_chunk100_seed1_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wwb50_5positions_dual_chunk100_seeds0123_20261120_v1/runs/act_seed1/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "act_wwb50_dual_chunk100_seed2": {
+      "manifest": "wipe_whiteboard_5positions50/act_chunk100_seed2_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wwb50_5positions_dual_chunk100_seeds0123_20261120_v1/runs/act_seed2/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "act_wwb50_dual_chunk100_seed3": {
+      "manifest": "wipe_whiteboard_5positions50/act_chunk100_seed3_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wwb50_5positions_dual_chunk100_seeds0123_20261120_v1/runs/act_seed3/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "act_wwb50_dual_chunk100_seed4": {
+      "manifest": "wipe_whiteboard_5positions50/act_chunk100_seed4_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wwb50_5positions_dual_chunk100_seeds0123_20261120_v1/runs/act_seed4/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "act_wwb50_dual_chunk100_seed5": {
+      "manifest": "wipe_whiteboard_5positions50/act_chunk100_seed5_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wwb50_5positions_dual_chunk100_seeds0123_20261120_v1/runs/act_seed5/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "contact_wwb50_dual_h20x10_f20x10_chunk100_seed0": {
+      "manifest": "wipe_whiteboard_5positions50/contact_chunk100_seed0_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wwb50_5positions_dual_chunk100_seeds0123_20261120_v1/runs/contact_seed0/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "contact_wwb50_dual_h20x10_f20x10_chunk100_seed1": {
+      "manifest": "wipe_whiteboard_5positions50/contact_chunk100_seed1_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wwb50_5positions_dual_chunk100_seeds0123_20261120_v1/runs/contact_seed1/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "contact_wwb50_dual_h20x10_f20x10_chunk100_seed2": {
+      "manifest": "wipe_whiteboard_5positions50/contact_chunk100_seed2_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wwb50_5positions_dual_chunk100_seeds0123_20261120_v1/runs/contact_seed2/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "contact_wwb50_dual_h20x10_f20x10_chunk100_seed3": {
+      "manifest": "wipe_whiteboard_5positions50/contact_chunk100_seed3_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wwb50_5positions_dual_chunk100_seeds0123_20261120_v1/runs/contact_seed3/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "contact_wwb50_dual_h20x10_f20x10_chunk100_seed4": {
+      "manifest": "wipe_whiteboard_5positions50/contact_chunk100_seed4_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wwb50_5positions_dual_chunk100_seeds0123_20261120_v1/runs/contact_seed4/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "contact_wwb50_dual_h20x10_f20x10_chunk100_seed5": {
+      "manifest": "wipe_whiteboard_5positions50/contact_chunk100_seed5_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wwb50_5positions_dual_chunk100_seeds0123_20261120_v1/runs/contact_seed5/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "act_htp_dual_chunk100_fair_seed4": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_peg_dual_fair_20261109_v1/runs/act_seed4/best.pt",
+      "manifest": "hole_to_peg_25points50/fair_act_seed4_action.json"
+    },
+    "contact_htp_dual_h20x10_f20x10_chunk100_fair_seed4": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_peg_dual_fair_20261109_v1/runs/contact_seed4/best.pt",
+      "manifest": "hole_to_peg_25points50/fair_contact_seed4_action.json"
+    },
+    "act_htp_dual_chunk100_fair_seed5": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_peg_dual_fair_20261109_v1/runs/act_seed5/best.pt",
+      "manifest": "hole_to_peg_25points50/fair_act_seed5_action.json"
+    },
+    "contact_htp_dual_h20x10_f20x10_chunk100_fair_seed5": {
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      },
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/hole_peg_dual_fair_20261109_v1/runs/contact_seed5/best.pt",
+      "manifest": "hole_to_peg_25points50/fair_contact_seed5_action.json"
+    },
+    "act_wwb_dual_chunk100_seed3": {
+      "manifest": "wipe_whiteboard55/act_chunk100_seed3_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wipe_whiteboard55_dual_seed0_20261117_v1/seed3/runs/act_seed3/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "contact_wwb_dual_h20x10_f20x10_chunk100_seed3": {
+      "manifest": "wipe_whiteboard55/contact_chunk100_seed3_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wipe_whiteboard55_dual_seed0_20261117_v1/seed3/runs/contact_seed3/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "act_wwb_dual_chunk100_seed4": {
+      "manifest": "wipe_whiteboard55/act_chunk100_seed4_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wipe_whiteboard55_dual_seed0_20261117_v1/seed4/runs/act_seed4/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "contact_wwb_dual_h20x10_f20x10_chunk100_seed4": {
+      "manifest": "wipe_whiteboard55/contact_chunk100_seed4_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wipe_whiteboard55_dual_seed0_20261117_v1/seed4/runs/contact_seed4/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "act_wwb_dual_chunk100_seed5": {
+      "manifest": "wipe_whiteboard55/act_chunk100_seed5_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wipe_whiteboard55_dual_seed0_20261117_v1/seed5/runs/act_seed5/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "contact_wwb_dual_h20x10_f20x10_chunk100_seed5": {
+      "manifest": "wipe_whiteboard55/contact_chunk100_seed5_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wipe_whiteboard55_dual_seed0_20261117_v1/seed5/runs/contact_seed5/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "act_wwb_low_force50_dual_chunk100_seed0": {
+      "manifest": "wipe_whiteboard_low_force50/act_chunk100_seed0_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wipe_whiteboard_low_force50_dual_chunk100_seed0_20261119_v1/runs/act_seed0/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    },
+    "contact_wwb_low_force50_dual_h20x10_f20x10_chunk100_seed0": {
+      "manifest": "wipe_whiteboard_low_force50/contact_chunk100_seed0_action.json",
+      "checkpoint": "/home/shutiao/ForceAwareACT_workspace/model_library/wipe_whiteboard_low_force50_dual_chunk100_seed0_20261119_v1/runs/contact_seed0/best.pt",
+      "inference": {
+        "contact_latent_mode": "zero",
+        "deterministic_prior": true
+      }
+    }
+  },
+  "_comments": {
+    "selection": "--model 可选 act（原20步）、contact、act_chunk10、act_chunk20、act_chunk50、act_chunk100、act_chunk200。ACT不同chunk共用机械臂配置、保护、图像和执行设置；各自加载checkpoint保存的归一化。",
+    "act_d455_chunk100": "D455单相机ACT，100步动作窗口；传感器六维力保护/HUD仍然启用，目标通过--goal-id选择。",
+    "contact_ah100_20261029": "六组Contact-zero chunk100：contact_{dual/d455}_h{20x10/4x50}_f{20x10/4x50}_chunk100；具体可选组合见各条目。--query-hz可选50/100，模型力预测不参与实时保护。",
+    "act_5points_20261102": "--model act_5points_dual_chunk100 / act_5points_d455_chunk100：59条五点位新数据训练的ACT chunk100，默认best.pt；相机顺序和归一化由所选权重决定。",
+    "fivepoints_nodb_20261104": "八组无死区模型：contact_5points_{dual/d455}_h{20x10/4x50}_f{20x10/4x50}_chunk100 或 motion_5points_同后缀；仅20x10配20x10、4x50配4x50。独立模型名，默认best.pt；--query-hz 50/100。",
+    "hole_to_peg_25points50": "孔套Peg新任务10组/26权重：须配合sessions/hole_to_peg_25points.json。相机/历史/归一化来自各checkpoint；无死区。带力模型支持--checkpoint-selection action/force/moment，ACT只有action。目标独立统计，禁止使用旧任务配置。",
+    "htp_aliases": "孔套Peg模型名统一简写为htp：contact_htp_*、motion_htp_*、act_htp_*。原hole_to_peg长名称兼容保留；新旧名称指向同一权重及配置。",
+    "model_naming": "模型名默认不标注无死区，不使用_nodb后缀；未来有死区的变体追加_db。HTP使用_htp_简写。旧_nodb和_hole_to_peg_名称仅作兼容别名，指向原权重及配置。名称不控制预处理，实际死区设置由checkpoint契约决定。",
+    "fivepoints_dropout_20261105": "20组五点位dropout消融：每个原act_5points_*、contact_5points_*或motion_5points_*模型名后追加_dropout0p00或_dropout0p01；两组各10个。独立权重和manifest，推理eval()关闭随机dropout。默认best.pt，本库仅有action；--query-hz 50/100，执行仍100Hz。",
+    "wipe_whiteboard55_20261118": "2026-11-18启用55条新数据的ACT/Contact-zero seed0双相机模型，chunk100或200。名称act_wwb_dual_chunk{100/200}_seed0、contact_wwb_dual_h20x10_f20x10_chunk{100/200}_seed0。共用sessions/wipe_whiteboard.json；不传goal-id。Contact力历史/未来均20×10ms=200ms，与动作1秒/2秒独立。--query-hz 50/100；本库只有action/best.pt。原60条seed0/1的*_wipe_dual_*_fair_seed*已移出可选索引，权重文件保留。",
+    "wipe_whiteboard55_20261119": "55条白板擦拭seed1双相机chunk100：act_wwb_dual_chunk100_seed1、contact_wwb_dual_h20x10_f20x10_chunk100_seed1。两者均使用action/best.pt并共用sessions/wipe_whiteboard.json，人工判定完成，不传goal-id。Contact-zero的六维力历史与未来均为20×10ms。",
+    "wipe_whiteboard55_d455_seed0_20261119": "55条白板擦拭seed0单D455 chunk100：act_wwb_d455_chunk100_seed0、contact_wwb_d455_h20x10_f20x10_chunk100_seed0。两者均使用action/best.pt并共用sessions/wipe_whiteboard.json，人工判定完成，不传goal-id。Contact-zero的六维力历史与未来均为20×10ms。",
+    "wipe_whiteboard55_dual_seed2_20261119": "55条白板擦拭seed2双相机chunk100：act_wwb_dual_chunk100_seed2、contact_wwb_dual_h20x10_f20x10_chunk100_seed2。两者均使用action/best.pt并共用sessions/wipe_whiteboard.json，人工判定完成，不传goal-id。Contact-zero的六维力历史与未来均为20×10ms。",
+    "wipe_whiteboard50_5positions_20261123": "五位置50条白板擦拭，seed0–5共12个双相机chunk100模型。名称act_wwb50_dual_chunk100_seed{0–5}、contact_wwb50_dual_h20x10_f20x10_chunk100_seed{0–5}。共用sessions/wipe_whiteboard.json，由操作员判定完成；使用action/best.pt。Contact-zero的六维力历史和预测时域均为20×10ms。",
+    "wipe_whiteboard55_dual_seeds345_20261126": "55条白板擦拭，新增seed3–5共6个双相机chunk100模型。名称act_wwb_dual_chunk100_seed{3–5}、contact_wwb_dual_h20x10_f20x10_chunk100_seed{3–5}。共用sessions/wipe_whiteboard.json，由操作员判定完成；使用action/best.pt。Contact-zero的六维力历史和预测时域均为20×10ms。",
+    "wipe_whiteboard_low_force50_20261127": "轻力50条白板擦拭，ACT 和 Contact-zero 均为双相机 chunk100 seed0。名称act_wwb_low_force50_dual_chunk100_seed0、contact_wwb_low_force50_dual_h20x10_f20x10_chunk100_seed0。共用sessions/wipe_whiteboard.json，由操作员判定完成；使用action/best.pt。Contact-zero的六维力历史和预测时域均为20×10ms。"
+  }
+}

@@ -1,0 +1,89 @@
+ACT action chunk 模型部署测试（2026-10-27；已启用完整模型窗口自动有效期）
+
+统一入口：scripts/deployment/run_robot.py
+统一配置：configs/deployment/sessions/collection_stiffness.json
+模型选择：configs/deployment/models/registry.json
+
+模型名           库编号  输出形状   预测时域    当前最大融合年龄
+act_chunk10        22    [10,7]      100ms          100ms
+act_chunk20         1    [20,7]      200ms          200ms（原act模型的别名）
+act_chunk50        23    [50,7]      500ms          500ms
+act_chunk100       24    [100,7]    1000ms         1000ms
+act_chunk200       25    [200,7]    2000ms         2000ms
+
+新模型位置：
+/home/shutiao/ForceAwareACT_workspace/model_library/1mm_x14y08_55_v3_20261026/07_act_chunk_ablation
+
+所有模型动作间隔均为10ms，不把长窗口压缩到短窗口。
+200步是未来2秒的预测，不是每2秒才推理，也不是开环执行2秒才接收新观测。
+原始长输出完整保留，执行器在每个100Hz时刻只取覆盖该时刻的动作并融合。
+公共会话execution.max_prediction_age_ms="action_horizon"，自动解析为所选模型chunk_len×10ms。
+当前10/20/50/100/200步分别使用100/200/500/1000/2000ms有效期；达到有效期的预测被剔除。
+如有需要，可显式填入正数毫秒值回到固定上限，实际有效期取数值与模型窗口的较小值。
+切换模型时无需手动修改有效期；运行快照中的execution.max_prediction_age_ms记录解析后的实际毫秒值。
+其余控制/聚合参数保持一致；长窗口会有更多基于较早观测的预测参与融合。
+缓存容量随查询频率和有效期计算，至少128份；2秒窗口配合100Hz查询时为202份。
+当前50Hz查询下仍为128份，足够覆盖2秒窗口。容量溢出仍作为错误处理，不默默删除有效预测。
+
+新PC当前参数（只读取，没有修改这些值）：
+query_hz=50，execute_hz=100，aggregation=official，official_decay=0.01；
+velocity_ratio_percent=10，acceleration_ratio_percent=30；
+right_joint_stiffness=[12,12,12,10,9,9,9]，damping=[.3,.3,.3,.2,.2,.2,.2]；
+目标x14y08；原关节力矩、六维力、位置误差/跳变保护、自动停止/下使能继续有效。
+每次使用最新标定，复位到相同起点，静止、无接触、无外力后启动；程序会进行本次软件去皮。
+
+建议测试顺序：act_chunk10 -> act_chunk50 -> act_chunk100 -> act_chunk200，穿插act_chunk20作参照。
+每个模型先3秒，核对启动与停止日志后再10秒、30秒；不要自动循环连续运动。
+尽量固定起点、相机、工装、控制器参数与聚合参数；暂不同时切换100Hz推理。
+对比是否对孔、是否推进/完成、耗时、最大受力、保护原因、关节跟随误差和动作连续性。
+不同预测窗口的全窗口验证MAE不能直接当作同一个难度的排名。
+
+在新PC执行：
+cd /home/shutiao/tianji_deployment/ForceAwareACT
+conda activate tianji
+export PYTHONPATH=src:.
+
+只预览配置（无设备连接）：
+python scripts/deployment/run_robot.py \
+  --config configs/deployment/sessions/collection_stiffness.json \
+  --model act_chunk10
+
+由操作人员亲自执行的3秒实机测试：
+python scripts/deployment/run_robot.py \
+  --config configs/deployment/sessions/collection_stiffness.json \
+  --model act_chunk10 \
+  --enable-control \
+  --operator-confirmed-no-contact \
+  --seconds 3
+
+换模型只改--model。通过前一次检查后，延长测试只改--seconds为10或30。
+当前新PCcollection_stiffness的max_seconds=30，默认seconds=3。
+输出自动保存为 reports/act_chunk10_x14y08_rollout_3s_<时间戳>_<随机后缀>，每次独立。
+HUD在本机浏览器 http://127.0.0.1:8787 。
+
+代码调整
+新增4份checkpoint部署manifest及5个模型别名（含旧20步别名）。
+在deployment_model.py集中验证模型动作窗口：ACT 2..200，其余模型维持2..100。
+resolve_prediction_age_ms统一解析action_horizon/数值上限，部署和只读入口采用相同规则。
+execution.py保留同一时刻融合及完成时间/过期校验，缓存容量适配长窗口和100Hz查询。
+contracts.py扩展可存储的动作窗口；deployment_config.py和run_contact_controller.py采用同一校验。
+默认20步模型及既有运行入口兼容；独立测试验证动作索引、100Hz时轴、过期行为和共用保护。
+公共配置仅改变预测有效期为action_horizon；逐项比较确认其他操作人员参数保持原值。
+
+核验结果
+新PC tianji 环境：4个新checkpoint SHA256匹配，严格权重加载成功；
+GPU输出分别为[10,7]、[50,7]、[100,7]、[200,7]，均有限值。
+合成观测热身后20次前向，模型耗时P99约5.65/5.37/5.57/5.92ms。
+这些耗时不包含真实相机、观测预处理、HUD、IPC和SDK写入，不能视为100Hz整链路验收。
+自动有效期本机与新PC相关测试均189 passed；覆盖完整窗口末端动作、过期边界、只读/部署一致性和2秒缓存。
+本次没有启动相机/SDK连接、校零、模式切换或目标发送。
+GPU核验记录：outputs/act_chunk_deployment_20261027/verification.json（两台PC均已保存，记录的是先前200ms上限核验）。
+当前完整模型窗口预览核验：outputs/act_chunk_full_horizon_20261027/verification.json。
+本轮源码和配置已同步到新PC，仍是工作区变更，尚未单独提交。
+
+无硬件测试：
+PYTHONPATH=src:. PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 python -m pytest -q \
+  tests/test_act_chunk_deployment.py tests/test_deployment_config.py tests/test_query_timing.py \
+  tests/test_shadow_sensor_readonly.py tests/test_readonly_aggregation.py \
+  tests/test_shadow_controller.py tests/test_sensor55_act_deployment.py tests/test_sensor_ft_deployment.py \
+  tests/test_command_session.py tests/test_operator_profile_config.py

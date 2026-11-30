@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from scripts.deployment.shadow_sensor_readonly import main, parse_arguments, append_feedback, stats
+from scripts.deployment.shadow_sensor_readonly import main, parse_arguments, append_feedback, stats, execution_config
 from force_aware_act.visualization.deployment_hud import DeploymentHud, read_config
 
 
@@ -64,3 +64,23 @@ def test_sensor_hud_needs_no_joint_tare_or_goal():
 def test_stats_accepts_numpy_intervals():
     assert stats(np.array([]))=={'count':0}
     assert stats(np.array([1.,2.]))['max']==2.
+
+
+def test_readonly_execution_config_reuses_settings_without_hardware_permission(capsys):
+    args=parse_arguments(['--execution-config','configs/deployment/sessions/collection_stiffness.json',
+                          '--query-hz','100'])
+    config=execution_config(args)
+    assert config.query_hz==100 and config.execute_hz==100
+    assert not config.allow_motion and config.action_chunk_len==20
+    assert config.limits.missing()  # Aggregation timing only, no robot motion assessment.
+    assert main(['--query-hz','100'])==0
+    preview=json.loads(capsys.readouterr().out)
+    assert not preview['hardware_connected'] and preview['execution']['query_hz']==100
+
+
+@pytest.mark.parametrize('chunk_len', [10,20,50,100,200])
+def test_readonly_resolves_the_same_full_model_horizon(chunk_len):
+    args=parse_arguments(['--execution-config','configs/deployment/sessions/collection_stiffness.json'])
+    config=execution_config(args,chunk_len)
+    assert config.max_prediction_age_ms==chunk_len*10
+    assert not config.allow_motion

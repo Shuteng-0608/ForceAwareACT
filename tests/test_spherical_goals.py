@@ -176,7 +176,8 @@ def test_ten_selected_goal_configs_are_ready_only_for_coarse_readonly_completion
     assert len(goals)==10 and len({c.goal.goal_id for c in goals})==10
     for c in goals:
         assert c.goal.kind=="sphere" and c.goal.coarse_completion_accepted and not c.goal.verified
-        assert c.goal.pose_source==POSE_SOURCE and c.goal.radius_m==.003 and c.goal.dwell_ms==500
+        expected_radius = .004 if c.goal.goal_id in {"x14y08", "x15y07"} else .003
+        assert c.goal.pose_source == POSE_SOURCE and c.goal.radius_m == expected_radius and c.goal.dwell_ms == 500
         assert not c.allow_motion and c.readiness()["hardware_command_backend"]=="absent"
 
 

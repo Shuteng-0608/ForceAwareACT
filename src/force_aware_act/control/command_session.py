@@ -20,6 +20,11 @@ from .execution import ActionLimiter
 from .runtime import ShadowController
 
 
+NORMAL_STOP_REASONS = frozenset((
+    'coarse_goal_reached', 'operator_stop', 'operator_or_parent_stop',
+    'operator_interrupt', 'run_duration_elapsed', 'parent_stop',
+))
+
 @dataclass(frozen=True)
 class SessionOptions:
     schema_version: str = "right_command_session_v1"
@@ -69,7 +74,13 @@ class SessionOptions:
 
     @classmethod
     def read(cls, path):
-        return cls(**json.loads(Path(path).read_text()))
+        payload = json.loads(Path(path).read_text())
+        if payload.get('schema_version') == 'robot_deployment_session_v1':
+            payload = dict(payload['session'])
+            for key in ('ft_calibration_file', 'ft_compensation_library'):
+                if payload.get(key):
+                    payload[key] = str((Path(path).resolve().parent / payload[key]).resolve())
+        return cls(**{k: v for k, v in payload.items() if k != '_comments'})
 
 
 class SubmittedActionLimiter:
@@ -431,7 +442,7 @@ the two-second window, including any transition transient still in that window.
 
     def stop(self, reason, now_ns):
         if self.stop_request is not None:
-            if reason not in ('coarse_goal_reached', 'operator_stop', 'operator_or_parent_stop'):
+            if reason not in NORMAL_STOP_REASONS:
                 self._request_protective_servo_off(reason, now_ns)
             return
         self.stop_request = {"reason": reason, "requested_ns": now_ns,
@@ -445,7 +456,7 @@ the two-second window, including any transition transient still in that window.
         self.bias = None  # Never reusable for inference or in another session.
         self.stop_rows.clear()
         self._transition("STOPPING", now_ns)
-        if reason not in ('coarse_goal_reached', 'operator_stop', 'operator_or_parent_stop'):
+        if reason not in NORMAL_STOP_REASONS:
             self._request_protective_servo_off(reason, now_ns)
 
     def _request_protective_servo_off(self, reason, now_ns):
@@ -493,7 +504,8 @@ the two-second window, including any transition transient still in that window.
         if row["error_code"] != 0:
             self.stop_request["controller_error_after_stop"] = row["error_code"]
             self.stop_rows.clear(); return
-        if (self.stop_bias is not None and row["state"] == 3 and row["impedance_type"] == 1
+        if (self.selection.config.limits.joint_external_torque_protection_enabled
+                and self.stop_bias is not None and row["state"] == 3 and row["impedance_type"] == 1
                 and (tuple(row["tool_kine"]), tuple(row["tool_dyn"])) == self.tool_context):
             torque = np.abs(np.asarray(row["external_raw_nm"])-self.stop_bias)
             if np.any(torque >= self.selection.config.limits.torque_hard_nm):
@@ -589,7 +601,7 @@ the two-second window, including any transition transient still in that window.
     def report(self):
         reason = self.stop_request["reason"] if self.stop_request else None
         outcome = ("completed" if reason == "coarse_goal_reached" else
-                   "ended" if reason in ("operator_stop", "operator_or_parent_stop") else "aborted")
+                   "ended" if reason in NORMAL_STOP_REASONS else "aborted")
         if self.stop_request and any(k in self.stop_request for k in (
                 "controller_error_after_stop", "hard_torque_after_stop",
                 "sensor_hard_after_stop", "sensor_ft_error_after_stop")):
