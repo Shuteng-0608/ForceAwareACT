@@ -1,5 +1,7 @@
 """Measured sensor force diagnostics with explicit channel selection and SI units."""
 
+import math
+
 import numpy as np
 import torch
 
@@ -46,7 +48,8 @@ def _summarize(sums):
 
 @torch.no_grad()
 def evaluate_sensor_force(kind, model, batches, normalization, device, *, force_representation,
-                          detailed=False, force_evaluation_steps=None, contact_latent_mode="zero"):
+                          detailed=False, force_evaluation_steps=None, contact_latent_mode="zero",
+                          contact_force_threshold_n=None):
     from .training import deployment_predictions
     dimension = {"end_effector_wrench6": 6, "end_effector_force3": 3}[force_representation]
     if len(normalization.force_std) != dimension:
@@ -57,8 +60,16 @@ def evaluate_sensor_force(kind, model, batches, normalization, device, *, force_
     from force_aware_act.models.act_aligned.config import ROLE_FORCE_ARCHITECTURE_VERSIONS
     if getattr(model.config, "architecture_version", None) in ROLE_FORCE_ARCHITECTURE_VERSIONS:
         groups += (("lateral_force", slice(0, 2), "n"), ("axial_force", slice(2, 3), "n"))
+    if contact_force_threshold_n is not None:
+        if (isinstance(contact_force_threshold_n, bool)
+                or not isinstance(contact_force_threshold_n, (int, float))
+                or not math.isfinite(contact_force_threshold_n)
+                or contact_force_threshold_n <= 0):
+            raise ValueError("contact_force_threshold_n must be a finite positive number")
     sums = {}
     windows = 0
+    contact_windows = 0
+    free_windows = 0
 
     def add(key, prediction, target, padding, std):
         error = ((prediction - target) * prediction.new_tensor(std)).abs()[~padding]
@@ -93,6 +104,19 @@ def evaluate_sensor_force(kind, model, batches, normalization, device, *, force_
             if kind == "act":
                 continue
             hold = last_observed_wrench(batch)
+            if contact_force_threshold_n is not None:
+                phys_force = (
+                    hold[..., :3] * hold.new_tensor(normalization.force_std[:3])
+                    + hold.new_tensor(normalization.force_mean[:3])
+                )
+                force_norm_n = torch.linalg.vector_norm(phys_force, dim=-1)
+                is_contact = force_norm_n >= float(contact_force_threshold_n)
+                contact_windows += int(is_contact.sum().item())
+                free_windows += int((~is_contact).sum().item())
+                add("action_contact_mae_rad", outputs["pred_action"], batch.action_chunk,
+                    batch.action_padding_mask | (~is_contact)[:, None], normalization.action_std)
+                add("action_free_mae_rad", outputs["pred_action"], batch.action_chunk,
+                    batch.action_padding_mask | is_contact[:, None], normalization.action_std)
             count = force_evaluation_steps or model.config.force_prediction_len
             for suffix, prediction, target, padding in (
                 ("", outputs["pred_force_highrate"], batch.future_force_intervals, batch.future_force_sample_padding_mask),
@@ -118,6 +142,9 @@ def evaluate_sensor_force(kind, model, batches, normalization, device, *, force_
     if kind != "act":
         result.update(force_evaluation_steps=count, force_evaluation_duration_s=count * getattr(
             model.config, "future_force_interval_s", 1.0 / model.config.policy_sample_rate_hz))
+        if contact_force_threshold_n is not None:
+            result.update(contact_windows=contact_windows, free_windows=free_windows,
+                          contact_force_threshold_n=float(contact_force_threshold_n))
     return result
 
 
@@ -153,6 +180,14 @@ def aggregate_sensor_force_metrics(per_episode):
             if any(r.get(key) != rows[0][key] for r in rows):
                 raise ValueError("episodes must use the same force evaluation horizon")
             result[key] = rows[0][key]
+    if "contact_windows" in rows[0]:
+        if any("contact_windows" not in r or "free_windows" not in r for r in rows):
+            raise ValueError("episodes disagree on phase-split action metrics")
+        if any(r.get("contact_force_threshold_n") != rows[0].get("contact_force_threshold_n") for r in rows):
+            raise ValueError("episodes must use the same contact force threshold")
+        result["contact_windows"] = sum(int(r["contact_windows"]) for r in rows)
+        result["free_windows"] = sum(int(r["free_windows"]) for r in rows)
+        result["contact_force_threshold_n"] = rows[0]["contact_force_threshold_n"]
     return result
 
 
