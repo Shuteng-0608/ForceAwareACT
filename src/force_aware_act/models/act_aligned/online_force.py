@@ -178,3 +178,85 @@ class ACTAlignedOnlineForceIntervalEncoder(nn.Module):
             padding_mask=padding_mask,
         )
         return encoded[:, 0]
+
+
+class ACTAlignedRoleOnlineForceIntervalEncoder(nn.Module):
+    """Single-stack cross-time, cross-role Transformer returning three role features.
+
+    Input: ``[B, 3, I, d_model]`` (ordered ``lateral, axial, moment``).
+    Output: ``[B, 3, d_model]``.
+    """
+
+    def __init__(self, config: ACTAlignedHighRateConfig) -> None:
+        super().__init__()
+        self.config = config
+        self.role_cls_tokens = nn.Parameter(torch.zeros(1, 3, config.d_model))
+        self.interval_position = SinusoidalSequencePositionEncoding(
+            config.max_online_force_intervals,
+            config.d_model,
+        )
+        self.role_embedding = TokenTypeEmbedding(3, config.d_model)
+        self.kind_embedding = TokenTypeEmbedding(2, config.d_model)
+        self.encoder = ACTTransformerEncoder(config)
+        nn.init.trunc_normal_(self.role_cls_tokens, std=0.02)
+
+    def forward(
+        self,
+        role_interval_tokens: torch.Tensor,
+        *,
+        interval_padding_mask: torch.Tensor,
+    ) -> torch.Tensor:
+        if not isinstance(role_interval_tokens, torch.Tensor):
+            raise TypeError("role_interval_tokens must be a torch.Tensor")
+        expected_suffix = (
+            3,
+            self.config.max_online_force_intervals,
+            self.config.d_model,
+        )
+        if role_interval_tokens.ndim != 4 or tuple(role_interval_tokens.shape[1:]) != expected_suffix:
+            raise ValueError(
+                "role_interval_tokens must have shape "
+                f"[B, 3, {expected_suffix[1]}, {expected_suffix[2]}]"
+            )
+        if not role_interval_tokens.is_floating_point():
+            raise ValueError("role_interval_tokens must be floating point")
+        batch_size, num_roles, interval_count, _ = role_interval_tokens.shape
+        require_padding_mask(
+            interval_padding_mask,
+            name="interval_padding_mask",
+            batch_size=batch_size,
+            sequence_length=interval_count,
+        )
+        if interval_padding_mask.device != role_interval_tokens.device:
+            raise ValueError("interval mask and tokens must share one device")
+        if interval_padding_mask.all(dim=1).any():
+            raise ValueError("each online history must contain a valid force interval")
+
+        device = role_interval_tokens.device
+        dtype = role_interval_tokens.dtype
+        cls_tokens = self.role_cls_tokens.expand(batch_size, -1, -1).to(dtype=dtype)
+        flat_intervals = role_interval_tokens.reshape(batch_size, num_roles * interval_count, self.config.d_model)
+        tokens = torch.cat((cls_tokens, flat_intervals), dim=1)
+
+        cls_role_ids = torch.arange(num_roles, dtype=torch.long, device=device)
+        cls_kind_ids = torch.full((num_roles,), FORCE_CLS_TYPE, dtype=torch.long, device=device)
+        cls_pos = (self.role_embedding(cls_role_ids) + self.kind_embedding(cls_kind_ids)).unsqueeze(0).expand(batch_size, -1, -1)
+
+        time_pos = self.interval_position(role_interval_tokens[:, 0]).repeat(1, num_roles, 1)
+        interval_role_ids = cls_role_ids.repeat_interleave(interval_count)
+        interval_kind_ids = torch.full((num_roles * interval_count,), FORCE_SAMPLE_TYPE, dtype=torch.long, device=device)
+        interval_pos = (
+            time_pos
+            + self.role_embedding(interval_role_ids).unsqueeze(0)
+            + self.kind_embedding(interval_kind_ids).unsqueeze(0)
+        )
+        position = torch.cat((cls_pos.to(dtype=dtype), interval_pos.to(dtype=dtype)), dim=1)
+
+        cls_mask = torch.zeros(batch_size, num_roles, dtype=torch.bool, device=device)
+        padding_mask = torch.cat((cls_mask, interval_padding_mask.repeat(1, num_roles)), dim=1)
+        encoded = self.encoder(
+            tokens,
+            position=position,
+            padding_mask=padding_mask,
+        )
+        return encoded[:, :num_roles]

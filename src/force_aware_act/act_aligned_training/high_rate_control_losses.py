@@ -11,8 +11,8 @@ from force_aware_act.act_aligned_training.high_rate_dual_zero_config import (
     ACTAlignedHighRateDualZeroTrainingConfig,
 )
 from force_aware_act.act_aligned_training.high_rate_losses import (
-    masked_interval_balanced_high_rate_l1_loss,
-    masked_optional_l1_loss,
+    role_weighted_interval_balanced_high_rate_l1_loss,
+    role_weighted_optional_l1_loss,
 )
 from force_aware_act.act_aligned_training.high_rate_motion_config import (
     ACTAlignedHighRateMotionTrainingConfig,
@@ -32,6 +32,8 @@ def _reconstruction_losses(
     force_interval_padding_mask: torch.Tensor,
     force_sample_padding_mask: torch.Tensor,
     force_target_padding_mask: Optional[torch.Tensor] = None,
+    *,
+    force_role_loss_weights: Optional[tuple[float, float, float]] = None,
 ) -> Dict[str, torch.Tensor]:
     required = ("pred_action", "pred_force", "pred_force_highrate")
     for name in required:
@@ -44,17 +46,19 @@ def _reconstruction_losses(
             action_padding_mask,
             name="action",
         ),
-        "loss_force": masked_optional_l1_loss(
+        "loss_force": role_weighted_optional_l1_loss(
             outputs["pred_force"],
             force_target,
             force_interval_padding_mask if force_target_padding_mask is None else force_target_padding_mask,
+            role_weights=force_role_loss_weights,
             name="force_interval_endpoint",
         ),
-        "loss_force_highrate": masked_interval_balanced_high_rate_l1_loss(
+        "loss_force_highrate": role_weighted_interval_balanced_high_rate_l1_loss(
             outputs["pred_force_highrate"],
             high_rate_force_target,
             force_sample_padding_mask,
             force_interval_padding_mask,
+            role_weights=force_role_loss_weights,
             name="force_highrate",
         ),
     }
@@ -92,6 +96,7 @@ class ACTAlignedHighRateMotionCriterion(nn.Module):
             force_interval_padding_mask,
             force_sample_padding_mask,
             force_target_padding_mask,
+            force_role_loss_weights=getattr(self.config, "force_role_loss_weights", None),
         )
         losses["loss_posterior_kl"] = standard_normal_kl(
             outputs["mu_motion"],
@@ -139,6 +144,7 @@ class ACTAlignedHighRateDualZeroCriterion(nn.Module):
             force_interval_padding_mask,
             force_sample_padding_mask,
             force_target_padding_mask,
+            force_role_loss_weights=getattr(self.config, "force_role_loss_weights", None),
         )
         losses["loss_total"] = (
             self.config.action_loss_weight * losses["loss_action"]

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Any
 
 import torch
@@ -14,7 +14,9 @@ from force_aware_act.act_aligned_training.high_rate_control_losses import (
     ACTAlignedHighRateDualZeroCriterion, ACTAlignedHighRateMotionCriterion,
 )
 from force_aware_act.act_aligned_training.high_rate_dual_zero_config import ACTAlignedHighRateDualZeroTrainingConfig
-from force_aware_act.act_aligned_training.high_rate_losses import ACTAlignedHighRateCriterion
+from force_aware_act.act_aligned_training.high_rate_losses import (
+    ACTAlignedHighRateCriterion, DEFAULT_EQUAL_ROLE_LOSS_WEIGHTS,
+)
 from force_aware_act.act_aligned_training.high_rate_motion_config import ACTAlignedHighRateMotionTrainingConfig
 from force_aware_act.act_aligned_training.losses import masked_l1_loss, standard_normal_kl
 from force_aware_act.models.act_aligned import (
@@ -24,9 +26,13 @@ from force_aware_act.models.act_aligned import (
 from force_aware_act.models.official_act import OfficialACTConfig, OfficialACTPolicy
 from .contact_latent_mode import validate_contact_latent_mode
 from force_aware_act.models.act_aligned.config import (
-    ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION, ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION,
     ROLE_FORCE_ARCHITECTURE_VERSIONS,
 )
+from force_aware_act.models.act_aligned.role_force import ROLE_NAMES
 
 
 MODEL_KINDS = ("contact", "motion", "dual-zero", "act")
@@ -45,9 +51,20 @@ class RealRobotOptimizationConfig:
     posterior_kl_weight: float = 10.0
     prior_match_weight: float = 1.0
     gradient_clip_norm: float = 1.0
+    # Optional (lateral, axial, moment) loss weights; None preserves legacy 6-axis mean.
+    force_role_loss_weights: tuple[float, float, float] | None = None
 
     def __post_init__(self):
         for name, value in vars(self).items():
+            if name == "force_role_loss_weights":
+                if value is not None:
+                    if (not isinstance(value, (tuple, list)) or len(value) != 3
+                            or any(isinstance(w, bool) or not isinstance(w, (int, float))
+                                   or not math.isfinite(w) or w < 0 for w in value)
+                            or sum(value) <= 0):
+                        raise ValueError("force_role_loss_weights must be 3 finite nonnegative numbers with positive sum")
+                    object.__setattr__(self, "force_role_loss_weights", tuple(float(w) for w in value))
+                continue
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
                 raise ValueError(f"{name} must be finite numeric")
             if value < 0 or (name in ("learning_rate", "backbone_learning_rate", "action_loss_weight", "gradient_clip_norm") and value == 0):
@@ -55,12 +72,30 @@ class RealRobotOptimizationConfig:
         if self.backbone_learning_rate > self.learning_rate:
             raise ValueError("backbone learning rate must not exceed main learning rate")
 
+    def to_dict(self) -> dict[str, Any]:
+        values = asdict(self)
+        if values.get("force_role_loss_weights") is None:
+            values.pop("force_role_loss_weights", None)
+        return values
 
-def make_model_config(kind, data_config, *, compact=False, chunk_len=100, pretrained=True, force_prediction_steps=None, strict_force_horizon=False, force_architecture="joint"):
-    if force_architecture not in {"joint", "roles"}:
-        raise ValueError("force architecture must be joint or roles")
-    if force_architecture == "roles" and (kind not in {"contact", "motion"} or data_config.force_representation != "end_effector_wrench6"):
+
+def canonical_training_config(values: dict[str, Any]) -> dict[str, Any]:
+    """Compare legacy and role-weighted real-robot training configs."""
+    result = dict(values)
+    if result.get("force_role_loss_weights") is None:
+        result.pop("force_role_loss_weights", None)
+    return result
+
+
+def make_model_config(kind, data_config, *, compact=False, chunk_len=100, pretrained=True,
+                      force_prediction_steps=None, strict_force_horizon=False,
+                      force_architecture="joint", lateral_magnitude_feature=None):
+    if force_architecture not in {"joint", "roles", "roles_v2"}:
+        raise ValueError("force architecture must be joint, roles, or roles_v2")
+    if force_architecture in {"roles", "roles_v2"} and (kind not in {"contact", "motion"} or data_config.force_representation != "end_effector_wrench6"):
         raise ValueError("role architecture requires contact/motion and sensor wrench6")
+    if lateral_magnitude_feature is not None and force_architecture != "roles_v2":
+        raise ValueError("lateral_magnitude_feature is only supported for roles_v2")
     if kind not in MODEL_KINDS:
         raise ValueError(f"unknown model kind: {kind}")
     if kind == "act" and (force_prediction_steps is not None or strict_force_horizon):
@@ -94,6 +129,16 @@ def make_model_config(kind, data_config, *, compact=False, chunk_len=100, pretra
     if force_architecture == "roles":
         values["architecture_version"] = (ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION if kind == "contact"
                                            else ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION)
+    elif force_architecture == "roles_v2":
+        values["architecture_version"] = (ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION if kind == "contact"
+                                           else ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION)
+        values["local_force_dim"] = 64
+        if lateral_magnitude_feature is None:
+            values["lateral_magnitude_feature"] = (
+                data_config.force_normalization_mode == "role_zero_preserving_isotropic"
+            )
+        else:
+            values["lateral_magnitude_feature"] = bool(lateral_magnitude_feature)
     if compact:
         values.update(local_force_dim=16, local_force_encoder_layers=1)
     values["force_prediction_steps"] = force_prediction_steps
@@ -108,9 +153,15 @@ def build_model(kind: str, model_config: dict[str, Any], *, initialize_pretraine
     """Loading a complete checkpoint must not download unrelated backbone weights."""
     config_type = OfficialACTConfig if kind == "act" else ACTAlignedHighRateConfig
     config = config_type(**model_config)
-    if config.architecture_version == ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION and kind != "contact":
+    if config.architecture_version in {
+        ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION,
+        ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION,
+    } and kind != "contact":
         raise ValueError("role architecture is only supported for contact")
-    if config.architecture_version == ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION and kind != "motion":
+    if config.architecture_version in {
+        ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
+        ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION,
+    } and kind != "motion":
         raise ValueError("motion role architecture is only supported for motion")
     classes = {"contact": ACTAlignedHighRateContactCVAEPolicy,
                "motion": ACTAlignedHighRateMotionCVAEPolicy,
@@ -151,6 +202,8 @@ def build_criterion(kind, settings):
         "action_loss_weight", "force_loss_weight", "high_rate_force_loss_weight")}
     if kind != "dual-zero":
         values["posterior_kl_weight"] = settings.posterior_kl_weight
+        if settings.force_role_loss_weights is not None:
+            values["force_role_loss_weights"] = settings.force_role_loss_weights
     if kind == "contact":
         values["prior_match_weight"] = settings.prior_match_weight
     config_type, criterion_type = {
@@ -227,6 +280,10 @@ def train_step(kind, model, criterion, optimizer, batch, settings, *, posterior_
     optimizer.step()
     metrics = {**{name: float(value.detach()) for name, value in losses.items()},
                "gradient_norm": float(gradient_norm)}
+    if "role_gates" in outputs:
+        gate_means = outputs["role_gates"].detach().mean(dim=0)
+        for idx, role_name in enumerate(ROLE_NAMES):
+            metrics[f"train_role_gate_{role_name}_mean"] = float(gate_means[idx])
     if kind == "contact":
         beta = settings.posterior_kl_weight if posterior_kl_weight is None else posterior_kl_weight
         metrics.update(posterior_kl_beta=float(beta),

@@ -10,6 +10,7 @@ from torch import nn
 from force_aware_act.models.act_aligned.config import (
     ACT_ALIGNED_HIGH_RATE_MOTION_ARCHITECTURE_VERSION,
     ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION,
     ACT_ALIGNED_MOTION_CONTROL_ARCHITECTURE_VERSION,
     ACTAlignedConfig,
 )
@@ -49,6 +50,7 @@ class ACTAlignedMotionPosterior(nn.Module):
             ACT_ALIGNED_MOTION_CONTROL_ARCHITECTURE_VERSION,
             ACT_ALIGNED_HIGH_RATE_MOTION_ARCHITECTURE_VERSION,
             ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
+            ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION,
         }:
             raise ValueError(
                 "ACTAlignedMotionPosterior requires the motion-control "

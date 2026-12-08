@@ -12,12 +12,32 @@ from force_aware_act.models.act_aligned.config import ACTAlignedConfig
 
 CONTACT_POSTERIOR_TOKEN_GROUPS = ("cls", "qpos", "contact_steps")
 POLICY_SPECIAL_TOKEN_NAMES = ("z_contact", "qpos", "z_F_online", "z_VF")
+ROLE_V2_POLICY_SPECIAL_TOKEN_NAMES = (
+    "z_contact",
+    "qpos",
+    "z_F_lateral",
+    "z_F_axial",
+    "z_F_moment",
+    "z_VF_lateral",
+    "z_VF_axial",
+    "z_VF_moment",
+)
 MOTION_POSTERIOR_TOKEN_GROUPS = ("cls", "qpos", "motion_steps")
 MOTION_POLICY_SPECIAL_TOKEN_NAMES = (
     "z_motion",
     "qpos",
     "z_F_online",
     "z_VF",
+)
+ROLE_V2_MOTION_POLICY_SPECIAL_TOKEN_NAMES = (
+    "z_motion",
+    "qpos",
+    "z_F_lateral",
+    "z_F_axial",
+    "z_F_moment",
+    "z_VF_lateral",
+    "z_VF_axial",
+    "z_VF_moment",
 )
 DUAL_ZERO_POLICY_SPECIAL_TOKEN_NAMES = (
     "qpos",

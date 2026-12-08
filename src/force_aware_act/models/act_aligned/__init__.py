@@ -10,6 +10,10 @@ from force_aware_act.models.act_aligned.config import (
     ACT_ALIGNED_HIGH_RATE_ARCHITECTURE_VERSION,
     ACT_ALIGNED_HIGH_RATE_MOTION_ARCHITECTURE_VERSION,
     ACT_ALIGNED_MOTION_CONTROL_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION,
     ACTAlignedConfig,
     ACTAlignedHighRateConfig,
 )
@@ -17,6 +21,7 @@ from force_aware_act.models.act_aligned.contact_latent import (
     ACTAlignedContactPosterior,
     ACTAlignedContactPrior,
     ACTAlignedHighRateContactPosterior,
+    ACTAlignedRoleContactPrior,
     reparameterize_gaussian,
 )
 from force_aware_act.models.act_aligned.contracts import (
@@ -25,6 +30,8 @@ from force_aware_act.models.act_aligned.contracts import (
     MOTION_POLICY_SPECIAL_TOKEN_NAMES,
     MOTION_POSTERIOR_TOKEN_GROUPS,
     POLICY_SPECIAL_TOKEN_NAMES,
+    ROLE_V2_MOTION_POLICY_SPECIAL_TOKEN_NAMES,
+    ROLE_V2_POLICY_SPECIAL_TOKEN_NAMES,
     ACTAlignedShapeContract,
     require_padding_mask,
     require_token_tensor,
@@ -35,10 +42,23 @@ from force_aware_act.models.act_aligned.motion_latent import (
 from force_aware_act.models.act_aligned.motion_policy import (
     ACTAlignedMotionCVAEControlPolicy,
 )
-from force_aware_act.models.act_aligned.fusion import ACTAlignedForceVisionFusion
+from force_aware_act.models.act_aligned.fusion import (
+    ACTAlignedForceVisionFusion,
+    ACTAlignedRoleForceVisionFusion,
+)
 from force_aware_act.models.act_aligned.online_force import (
     ACTAlignedOnlineForceEncoder,
     ACTAlignedOnlineForceIntervalEncoder,
+    ACTAlignedRoleOnlineForceIntervalEncoder,
+)
+from force_aware_act.models.act_aligned.role_force import (
+    ROLE_NAMES,
+    WRENCH_ROLES,
+    RoleAdaptiveGate,
+    RoleForceEncoder,
+    RoleForceEncoderV2,
+    RoleForceHeads,
+    RoleForceHeadsV2,
 )
 from force_aware_act.models.act_aligned.high_rate_force import (
     ACTAlignedHighRateForceEncoder,
@@ -84,9 +104,14 @@ __all__ = [
     "ACT_ALIGNED_HIGH_RATE_ARCHITECTURE_VERSION",
     "ACT_ALIGNED_HIGH_RATE_MOTION_ARCHITECTURE_VERSION",
     "ACT_ALIGNED_MOTION_CONTROL_ARCHITECTURE_VERSION",
+    "ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION",
+    "ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION",
+    "ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION",
+    "ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION",
     "ACTAlignedResNet18Backbone",
     "ACTAlignedContactPosterior",
     "ACTAlignedContactPrior",
+    "ACTAlignedRoleContactPrior",
     "ACTAlignedContactCVAEPolicy",
     "ACTAlignedConfig",
     "ACTAlignedHighRateConfig",
@@ -98,8 +123,19 @@ __all__ = [
     "ACTAlignedMotionCVAEControlPolicy",
     "ACTAlignedMotionPosterior",
     "ACTAlignedForceVisionFusion",
+    "ACTAlignedRoleForceVisionFusion",
     "ACTAlignedOnlineForceEncoder",
     "ACTAlignedOnlineForceIntervalEncoder",
+    "ACTAlignedRoleOnlineForceIntervalEncoder",
+    "ROLE_NAMES",
+    "WRENCH_ROLES",
+    "RoleAdaptiveGate",
+    "RoleForceEncoder",
+    "RoleForceEncoderV2",
+    "RoleForceHeads",
+    "RoleForceHeadsV2",
+    "ROLE_V2_POLICY_SPECIAL_TOKEN_NAMES",
+    "ROLE_V2_MOTION_POLICY_SPECIAL_TOKEN_NAMES",
     "ACTAlignedShapeContract",
     "ACTDecoderLayer",
     "ACTEncoderLayer",

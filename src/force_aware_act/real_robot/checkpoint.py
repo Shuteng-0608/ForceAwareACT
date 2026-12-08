@@ -14,6 +14,7 @@ import torch
 from force_aware_act.models.act_aligned.config import canonical_model_config
 from .contact_latent_mode import validate_contact_latent_identity
 from .kl_schedule import validate_kl_schedule_identity
+from .training import canonical_training_config
 
 
 FORMAT_VERSION = "real_robot_training_v1"
@@ -90,6 +91,8 @@ def restore_checkpoint(payload, *, model, optimizer, sampler, expected):
         left, right = payload[key], expected[key]
         if key == "model_config":
             left, right = canonical_model_config(left), canonical_model_config(right)
+        elif key == "training_config":
+            left, right = canonical_training_config(left), canonical_training_config(right)
         if canonical(left) != canonical(right):
             raise ValueError(f"checkpoint {key} differs from this run")
     for key in ("batch_size", "seed", "sampling", "mode"):

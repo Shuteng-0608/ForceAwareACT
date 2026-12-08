@@ -59,6 +59,8 @@ def evaluate_sensor_force(kind, model, batches, normalization, device, *, force_
         groups += (("lateral_force", slice(0, 2), "n"), ("axial_force", slice(2, 3), "n"))
     sums = {}
     windows = 0
+    gate_sum = None
+    gate_windows = 0
 
     def add(key, prediction, target, padding, std):
         error = ((prediction - target) * prediction.new_tensor(std)).abs()[~padding]
@@ -75,6 +77,10 @@ def evaluate_sensor_force(kind, model, batches, normalization, device, *, force_
             batch = batch.to(device)
             outputs = deployment_predictions(kind, model, batch, contact_latent_mode=contact_latent_mode)
             windows += batch.batch_size
+            if "role_gates" in outputs:
+                batch_gate_sum = outputs["role_gates"].detach().double().sum(dim=0).cpu().numpy()
+                gate_sum = batch_gate_sum if gate_sum is None else gate_sum + batch_gate_sum
+                gate_windows += batch.batch_size
             add("action_mae_rad", outputs["pred_action"], batch.action_chunk,
                 batch.action_padding_mask, normalization.action_std)
             current = batch.qpos * batch.qpos.new_tensor(normalization.qpos_std) + batch.qpos.new_tensor(normalization.qpos_mean)
@@ -118,6 +124,10 @@ def evaluate_sensor_force(kind, model, batches, normalization, device, *, force_
     if kind != "act":
         result.update(force_evaluation_steps=count, force_evaluation_duration_s=count * getattr(
             model.config, "future_force_interval_s", 1.0 / model.config.policy_sample_rate_hz))
+    if gate_sum is not None and gate_windows > 0:
+        from force_aware_act.models.act_aligned.role_force import ROLE_NAMES
+        for idx, role_name in enumerate(ROLE_NAMES):
+            result[f"role_gate_{role_name}_mean"] = float(gate_sum[idx] / gate_windows)
     return result
 
 
@@ -153,6 +163,15 @@ def aggregate_sensor_force_metrics(per_episode):
             if any(r.get(key) != rows[0][key] for r in rows):
                 raise ValueError("episodes must use the same force evaluation horizon")
             result[key] = rows[0][key]
+    for role_name in ("lateral", "axial", "moment"):
+        gate_key = f"role_gate_{role_name}_mean"
+        if all(gate_key in r for r in rows):
+            total_windows = sum(r["windows"] for r in rows)
+            result[gate_key] = (
+                sum(r[gate_key] * r["windows"] for r in rows) / total_windows
+                if total_windows else None
+            )
+            result["episode_macro_" + gate_key] = sum(r[gate_key] for r in rows) / len(rows)
     return result
 
 

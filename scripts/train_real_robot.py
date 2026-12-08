@@ -18,10 +18,13 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from force_aware_act.act_aligned_training.high_rate_data import collate_high_rate_samples
+from force_aware_act.act_aligned_training.high_rate_losses import DEFAULT_EQUAL_ROLE_LOSS_WEIGHTS
 from force_aware_act.models.act_aligned.config import (
-    canonical_model_config, ROLE_FORCE_ARCHITECTURE_VERSIONS,
+    canonical_model_config,
+    ROLE_FORCE_V1_ARCHITECTURE_VERSIONS,
+    ROLE_FORCE_V2_ARCHITECTURE_VERSIONS,
 )
-from force_aware_act.real_robot.config import RealRobotDataConfig
+from force_aware_act.real_robot.config import FORCE_NORMALIZATION_MODES, RealRobotDataConfig
 from force_aware_act.real_robot.data import RealRobotHighRateDataset
 from force_aware_act.real_robot.anchor_manifest import (
     anchor_manifest_contract, restrict_dataset_anchors,
@@ -48,7 +51,7 @@ from force_aware_act.real_robot.contact_latent_mode import (
 )
 from force_aware_act.real_robot.training import (
     MODEL_KINDS, RealRobotOptimizationConfig, build_criterion, build_model,
-    build_optimizer, evaluate, make_model_config, train_step,
+    build_optimizer, canonical_training_config, evaluate, make_model_config, train_step,
 )
 
 
@@ -129,6 +132,8 @@ def validate_output_identity(output_dir, metadata, resume_step):
         left, right = previous[key], metadata[key]
         if key == "model_config":
             left, right = canonical_model_config(left), canonical_model_config(right)
+        elif key == "training_config":
+            left, right = canonical_training_config(left), canonical_training_config(right)
         if canonical(left) != canonical(right):
             raise ValueError(f"existing output directory belongs to another run ({key})")
     for key in ("mode", "batch_size", "seed", "sampling"):
@@ -161,8 +166,15 @@ def parser():
                              "before normalization, for history and force targets. Overrides data config.")
     result.add_argument("--force-representation", choices=("joint_torque7", "flange_force3", "end_effector_wrench6", "end_effector_force3"),
                         help="Select joint torque, derived flange force3, or raw_v3 sensor wrench6/force3")
-    result.add_argument("--force-architecture", choices=("joint", "roles"),
-                        help="roles: contact/motion wrench6 lateral/axial/moment branches; default: saved or joint")
+    result.add_argument("--force-architecture", choices=("joint", "roles", "roles_v2"),
+                        help="roles: v1 lateral/axial/moment branches; roles_v2: full role-preserving "
+                             "Stage2 + 3-query visual cross-attention + role gating + role-balanced loss; "
+                             "default: saved or joint")
+    result.add_argument("--force-normalization-mode", choices=FORCE_NORMALIZATION_MODES,
+                        help="Override wrench6 normalization mode (per_axis_zscore or role_zero_preserving_isotropic)")
+    result.add_argument("--force-role-loss-weights", type=float, nargs=3,
+                        metavar=("LATERAL", "AXIAL", "MOMENT"),
+                        help="Explicit (lateral, axial, moment) force loss weights; roles_v2 defaults to 1/3 each")
     result.add_argument("--paired-budget", action="store_true")
     result.add_argument("--optimization-config", type=Path)
     result.add_argument("--lr-schedule-config", type=Path,
@@ -255,6 +267,8 @@ def main(argv=None):
         data_config = replace(data_config, force_representation=args.force_representation)
     if args.force_deadband_thresholds is not None:
         data_config = replace(data_config, force_deadband_thresholds=tuple(args.force_deadband_thresholds))
+    if args.force_normalization_mode is not None:
+        data_config = replace(data_config, force_normalization_mode=args.force_normalization_mode)
     if args.model == "act" and data_config.future_force_interval_ms is not None:
         raise ValueError("ACT has no future force prediction intervals")
     if args.model == "act" and data_config.force_representation == "flange_force3":
@@ -276,8 +290,17 @@ def main(argv=None):
         raise ValueError("resume requires the same --anchor-manifest selection")
     force_architecture = args.force_architecture
     if force_architecture is None:
-        force_architecture = ("roles" if payload and payload["model_config"]["architecture_version"]
-                              in ROLE_FORCE_ARCHITECTURE_VERSIONS else "joint")
+        saved_version = payload["model_config"]["architecture_version"] if payload else None
+        if saved_version in ROLE_FORCE_V2_ARCHITECTURE_VERSIONS:
+            force_architecture = "roles_v2"
+        elif saved_version in ROLE_FORCE_V1_ARCHITECTURE_VERSIONS:
+            force_architecture = "roles"
+        else:
+            force_architecture = "joint"
+    if payload and args.force_normalization_mode is None and data_config.force_normalization_mode is None:
+        saved_norm_mode = payload["data_config"].get("force_normalization_mode")
+        if saved_norm_mode is not None:
+            data_config = replace(data_config, force_normalization_mode=saved_norm_mode)
     contact_mode = resolve_contact_latent_mode(
         args.model, args.contact_latent_mode, payload["run_config"] if payload else None,
         resume=payload is not None)
@@ -300,8 +323,13 @@ def main(argv=None):
     train_records, val_records, split = choose_split(
         records, source_groups(args.data_root, records), mode=args.mode, seed=args.seed,
         fraction=args.validation_fraction, supplied=supplied_split)
-    settings = RealRobotOptimizationConfig(**(json.loads(args.optimization_config.read_text()) if args.optimization_config
-                                              else payload["training_config"] if payload else {}))
+    opt_values = dict(json.loads(args.optimization_config.read_text()) if args.optimization_config
+                      else payload["training_config"] if payload else {})
+    if args.force_role_loss_weights is not None:
+        opt_values["force_role_loss_weights"] = tuple(args.force_role_loss_weights)
+    elif force_architecture == "roles_v2" and "force_role_loss_weights" not in opt_values:
+        opt_values["force_role_loss_weights"] = DEFAULT_EQUAL_ROLE_LOSS_WEIGHTS
+    settings = RealRobotOptimizationConfig(**opt_values)
     steps_per_epoch = (len(train_records) + args.batch_size - 1) // args.batch_size
     kl_schedule = (resolve_kl_schedule(args.posterior_kl_schedule, args.posterior_kl_warmup_epochs,
                    target_weight=settings.posterior_kl_weight, steps_per_epoch=steps_per_epoch,
@@ -384,7 +412,7 @@ def main(argv=None):
     metadata = {"model_kind": args.model, "model_config": asdict(config), "data_config": data_config.to_dict(),
                 "data_contract": data_config.contract_dict(), "normalization": normalization.to_dict(),
                 "split_manifest": split, "source_fingerprints": fingerprints,
-                "training_config": asdict(settings), "run_config": run_config}
+                "training_config": settings.to_dict(), "run_config": run_config}
     if args.model != "act":
         metadata["prediction_horizons"] = {
             "action_steps": config.chunk_len,

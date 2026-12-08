@@ -16,6 +16,10 @@ from force_aware_act.act_aligned_training.losses import (
     masked_l1_loss,
     standard_normal_kl,
 )
+from force_aware_act.models.act_aligned.role_force import WRENCH_ROLES
+
+
+DEFAULT_EQUAL_ROLE_LOSS_WEIGHTS = (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
 
 
 def masked_optional_l1_loss(
@@ -84,6 +88,62 @@ def masked_interval_balanced_high_rate_l1_loss(
     return (per_interval * valid_intervals).sum() / interval_count
 
 
+def role_weighted_optional_l1_loss(
+    prediction: torch.Tensor,
+    target: torch.Tensor,
+    padding_mask: torch.Tensor,
+    *,
+    role_weights: Optional[tuple[float, float, float]],
+    name: str,
+) -> torch.Tensor:
+    """Apply explicit (lateral, axial, moment) loss weights or fallback to 6-axis mean."""
+
+    if role_weights is None:
+        return masked_optional_l1_loss(prediction, target, padding_mask, name=name)
+    if prediction.shape != target.shape or prediction.ndim != 3 or prediction.shape[-1] != 6:
+        raise ValueError(f"{name} role-weighted loss requires six-channel [B, K, 6] tensors")
+    total = None
+    for weight, (role_name, start, end) in zip(role_weights, WRENCH_ROLES):
+        term = weight * masked_optional_l1_loss(
+            prediction[..., start:end],
+            target[..., start:end],
+            padding_mask,
+            name=f"{name}_{role_name}",
+        )
+        total = term if total is None else total + term
+    return total
+
+
+def role_weighted_interval_balanced_high_rate_l1_loss(
+    prediction: torch.Tensor,
+    target: torch.Tensor,
+    sample_padding_mask: torch.Tensor,
+    interval_padding_mask: torch.Tensor,
+    *,
+    role_weights: Optional[tuple[float, float, float]],
+    name: str,
+) -> torch.Tensor:
+    """Apply explicit (lateral, axial, moment) high-rate loss weights or 6-axis mean."""
+
+    if role_weights is None:
+        return masked_interval_balanced_high_rate_l1_loss(
+            prediction, target, sample_padding_mask, interval_padding_mask, name=name
+        )
+    if prediction.shape != target.shape or prediction.ndim != 4 or prediction.shape[-1] != 6:
+        raise ValueError(f"{name} role-weighted high-rate loss requires [B, K, S, 6] tensors")
+    total = None
+    for weight, (role_name, start, end) in zip(role_weights, WRENCH_ROLES):
+        term = weight * masked_interval_balanced_high_rate_l1_loss(
+            prediction[..., start:end],
+            target[..., start:end],
+            sample_padding_mask,
+            interval_padding_mask,
+            name=f"{name}_{role_name}",
+        )
+        total = term if total is None else total + term
+    return total
+
+
 class ACTAlignedHighRateCriterion(nn.Module):
     required_output_names = (
         "pred_action",
@@ -123,16 +183,18 @@ class ACTAlignedHighRateCriterion(nn.Module):
         action_loss = masked_l1_loss(
             outputs["pred_action"], action_target, action_padding_mask, name="action"
         )
-        force_loss = masked_optional_l1_loss(
+        force_loss = role_weighted_optional_l1_loss(
             outputs["pred_force"], force_target,
             force_interval_padding_mask if force_target_padding_mask is None else force_target_padding_mask,
+            role_weights=self.config.force_role_loss_weights,
             name="force_interval_endpoint",
         )
-        high_rate_force_loss = masked_interval_balanced_high_rate_l1_loss(
+        high_rate_force_loss = role_weighted_interval_balanced_high_rate_l1_loss(
             outputs["pred_force_highrate"],
             high_rate_force_target,
             force_sample_padding_mask,
             force_interval_padding_mask,
+            role_weights=self.config.force_role_loss_weights,
             name="force_highrate",
         )
         posterior_kl = standard_normal_kl(

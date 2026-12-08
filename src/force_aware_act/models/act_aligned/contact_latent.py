@@ -352,6 +352,60 @@ class ACTAlignedContactPrior(nn.Module):
         return mean, log_variance, latent
 
 
+class ACTAlignedRoleContactPrior(nn.Module):
+    """Predict a contact latent from qpos, three role force/vision features, and visual summary."""
+
+    def __init__(self, config: ACTAlignedConfig, *, num_roles: int = 3) -> None:
+        super().__init__()
+        self.config = config
+        self.num_roles = int(num_roles)
+        input_dim = (2 + 2 * self.num_roles) * config.d_model
+        self.trunk = nn.Sequential(
+            nn.Linear(input_dim, config.d_model),
+            nn.ReLU(),
+            nn.Dropout(config.dropout),
+        )
+        self.mean_head = nn.Linear(config.d_model, config.latent_dim)
+        self.log_variance_head = nn.Linear(config.d_model, config.latent_dim)
+
+    def forward(
+        self,
+        qpos_feature: torch.Tensor,
+        role_force_features: torch.Tensor,
+        role_force_vision_features: torch.Tensor,
+        visual_summary: torch.Tensor,
+        *,
+        deterministic: bool = True,
+    ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        if not isinstance(deterministic, bool):
+            raise ValueError("deterministic must be a bool")
+        batch_size = _require_floating_shape(qpos_feature, "qpos_feature", (None, self.config.d_model))
+        _require_floating_shape(role_force_features, "role_force_features", (batch_size, self.num_roles, self.config.d_model))
+        _require_floating_shape(role_force_vision_features, "role_force_vision_features", (batch_size, self.num_roles, self.config.d_model))
+        _require_floating_shape(visual_summary, "visual_summary", (batch_size, self.config.d_model))
+        _require_same_context(
+            qpos_feature,
+            role_force_features,
+            role_force_vision_features,
+            visual_summary,
+            names=("qpos_feature", "role_force_features", "role_force_vision_features", "visual_summary"),
+        )
+        concatenated = torch.cat(
+            (
+                qpos_feature,
+                role_force_features.reshape(batch_size, self.num_roles * self.config.d_model),
+                role_force_vision_features.reshape(batch_size, self.num_roles * self.config.d_model),
+                visual_summary,
+            ),
+            dim=-1,
+        )
+        hidden = self.trunk(concatenated)
+        mean = self.mean_head(hidden)
+        log_variance = self.log_variance_head(hidden)
+        latent = mean if deterministic else reparameterize_gaussian(mean, log_variance)
+        return mean, log_variance, latent
+
+
 def _prefix_unmasked_tokens(
     padding_mask: Optional[torch.Tensor],
     *,

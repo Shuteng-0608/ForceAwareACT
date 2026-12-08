@@ -13,8 +13,10 @@ from force_aware_act.models.act_aligned.config import ACTAlignedHighRateConfig
 class ResidualTemporalConvBlock(nn.Module):
     """Mask-safe residual temporal convolution at one dilation."""
 
-    def __init__(self, channels: int, dilation: int, dropout: float) -> None:
+    def __init__(self, channels: int, dilation: int, dropout: float, *, activation: str = "relu") -> None:
         super().__init__()
+        if activation not in {"relu", "gelu"}:
+            raise ValueError("activation must be 'relu' or 'gelu'")
         self.norm1 = nn.LayerNorm(channels)
         self.conv1 = nn.Conv1d(
             channels,
@@ -33,7 +35,7 @@ class ResidualTemporalConvBlock(nn.Module):
             dilation=dilation,
             bias=False,
         )
-        self.activation = nn.ReLU()
+        self.activation = nn.GELU() if activation == "gelu" else nn.ReLU()
         self.dropout = nn.Dropout(dropout)
 
     def forward(self, values: torch.Tensor, valid: torch.Tensor) -> torch.Tensor:
@@ -51,18 +53,26 @@ class ACTAlignedHighRateForceEncoder(nn.Module):
     """Encode each short 500 Hz interval into one ``d_model`` token."""
 
     def __init__(self, config: ACTAlignedHighRateConfig, *, input_dim=None,
-                 output_dim=None, activate_output=False) -> None:
+                 output_dim=None, activate_output=False, activation: str = "relu",
+                 learnable_time_scale: float | None = None) -> None:
         super().__init__()
+        if activation not in {"relu", "gelu"}:
+            raise ValueError("activation must be 'relu' or 'gelu'")
         self.config = config
         self.input_dim = config.force_dim if input_dim is None else input_dim
         self.output_dim = config.d_model if output_dim is None else output_dim
         self.input_projection = nn.Linear(self.input_dim, config.local_force_dim)
+        if learnable_time_scale is not None:
+            self.time_scale = nn.Parameter(torch.tensor(float(learnable_time_scale), dtype=torch.float32))
+        else:
+            self.time_scale = None
         dilations = tuple(2**index for index in range(config.local_force_encoder_layers))
         self.blocks = nn.ModuleList(
             ResidualTemporalConvBlock(
                 config.local_force_dim,
                 dilation=dilation,
                 dropout=config.dropout,
+                activation=activation,
             )
             for dilation in dilations
         )
@@ -70,7 +80,10 @@ class ACTAlignedHighRateForceEncoder(nn.Module):
             3 * config.local_force_dim,
             self.output_dim,
         )
-        self.output_activation = nn.ReLU() if activate_output else nn.Identity()
+        if activate_output:
+            self.output_activation = nn.GELU() if activation == "gelu" else nn.ReLU()
+        else:
+            self.output_activation = nn.Identity()
         self.output_norm = nn.LayerNorm(self.output_dim)
 
     def forward(
@@ -108,7 +121,10 @@ class ACTAlignedHighRateForceEncoder(nn.Module):
         flat_force = flat_force.masked_fill(flat_padding.unsqueeze(-1), 0.0)
         flat_time = flat_time.masked_fill(flat_padding, 0.0)
         hidden = self.input_projection(flat_force)
-        hidden = hidden + self._time_encoding(flat_time, hidden.dtype)
+        time_features = self._time_encoding(flat_time, hidden.dtype)
+        if self.time_scale is not None:
+            time_features = time_features * self.time_scale.to(dtype=hidden.dtype)
+        hidden = hidden + time_features
         hidden = hidden * valid.unsqueeze(-1).to(dtype=hidden.dtype)
         for block in self.blocks:
             hidden = block(hidden, valid)

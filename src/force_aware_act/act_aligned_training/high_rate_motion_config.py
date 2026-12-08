@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, fields
+import math
 from typing import Any
 
 from force_aware_act.act_aligned_training.motion_config import (
@@ -21,6 +22,8 @@ class ACTAlignedHighRateMotionTrainingConfig(ACTAlignedMotionTrainingConfig):
 
     training_version: str = ACT_ALIGNED_HIGH_RATE_MOTION_TRAINING_VERSION
     high_rate_force_loss_weight: float = 0.5
+    # Optional (lateral, axial, moment) role loss weights; None preserves legacy 6-axis mean.
+    force_role_loss_weights: tuple[float, float, float] | None = None
 
     def __post_init__(self) -> None:
         if self.training_version != ACT_ALIGNED_HIGH_RATE_MOTION_TRAINING_VERSION:
@@ -44,6 +47,14 @@ class ACTAlignedHighRateMotionTrainingConfig(ACTAlignedMotionTrainingConfig):
             raise ValueError("high_rate_force_loss_weight must be numeric")
         if value < 0:
             raise ValueError("high_rate_force_loss_weight must be non-negative")
+        if self.force_role_loss_weights is not None:
+            weights = self.force_role_loss_weights
+            if (not isinstance(weights, (tuple, list)) or len(weights) != 3
+                    or any(isinstance(w, bool) or not isinstance(w, (int, float))
+                           or not math.isfinite(w) or w < 0 for w in weights)
+                    or sum(weights) <= 0):
+                raise ValueError("force_role_loss_weights must be 3 finite nonnegative numbers with positive sum")
+            object.__setattr__(self, "force_role_loss_weights", tuple(float(w) for w in weights))
 
     def checkpoint_metadata(self) -> dict[str, Any]:
         metadata = super().checkpoint_metadata()
@@ -59,9 +70,13 @@ class ACTAlignedHighRateMotionTrainingConfig(ACTAlignedMotionTrainingConfig):
                     "all_native_rate_training_split_wrench_samples"
                 ),
                 "high_rate_force_reduction": (
-                    "mean_force_dims_then_mean_valid_samples_per_interval_"
-                    "then_mean_valid_intervals"
+                    "role_weighted_mean_valid_samples_per_interval_then_mean_valid_intervals"
+                    if self.force_role_loss_weights is not None
+                    else "mean_force_dims_then_mean_valid_samples_per_interval_"
+                         "then_mean_valid_intervals"
                 ),
             }
         )
+        if self.force_role_loss_weights is not None:
+            metadata["force_role_loss_weights"] = self.force_role_loss_weights
         return metadata

@@ -18,9 +18,19 @@ ACT_ALIGNED_HIGH_RATE_ARCHITECTURE_VERSION = (
 )
 ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION = "act_aligned_contact_wrench_roles_v1"
 ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION = "act_aligned_motion_wrench_roles_v1"
-ROLE_FORCE_ARCHITECTURE_VERSIONS = {
-    ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION, ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
+ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION = "act_aligned_contact_wrench_roles_v2"
+ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION = "act_aligned_motion_wrench_roles_v2"
+ROLE_FORCE_V1_ARCHITECTURE_VERSIONS = {
+    ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
 }
+ROLE_FORCE_V2_ARCHITECTURE_VERSIONS = {
+    ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION,
+}
+ROLE_FORCE_ARCHITECTURE_VERSIONS = (
+    ROLE_FORCE_V1_ARCHITECTURE_VERSIONS | ROLE_FORCE_V2_ARCHITECTURE_VERSIONS
+)
 ACT_ALIGNED_HIGH_RATE_MOTION_ARCHITECTURE_VERSION = (
     "act_aligned_motion_cvae_highrate_force_v2"
 )
@@ -32,6 +42,7 @@ _MOTION_ARCHITECTURE_VERSIONS = {
     ACT_ALIGNED_MOTION_CONTROL_ARCHITECTURE_VERSION,
     ACT_ALIGNED_HIGH_RATE_MOTION_ARCHITECTURE_VERSION,
     ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION,
 }
 _DUAL_ZERO_ARCHITECTURE_VERSIONS = {
     ACT_ALIGNED_HIGH_RATE_DUAL_ZERO_ARCHITECTURE_VERSION,
@@ -212,6 +223,9 @@ class ACTAlignedConfig:
         if self.architecture_version in _DUAL_ZERO_ARCHITECTURE_VERSIONS:
             # [qpos, z_F_online, z_VF, visual tokens]
             return self.visual_token_count + 3
+        if self.architecture_version in ROLE_FORCE_V2_ARCHITECTURE_VERSIONS:
+            # [z, qpos, 3 role force tokens, 3 role vision-force tokens, visual tokens]
+            return self.visual_token_count + 8
         # [z, qpos, z_F_online, z_VF, visual tokens]
         return self.visual_token_count + 4
 
@@ -306,11 +320,21 @@ class ACTAlignedHighRateConfig(ACTAlignedConfig):
     future_force_interval_duration_s: float | None = None
     local_force_dim: int = 128
     local_force_encoder_layers: int = 4
+    # Role-v2 options; defaults preserve all legacy and v1 checkpoints.
+    lateral_magnitude_feature: bool = False
+    role_gate_residual_floor: float = 0.25
 
     def __post_init__(self) -> None:
         super().__post_init__()
         if type(self.strict_force_horizon) is not bool:
             raise ValueError("strict_force_horizon must be a bool")
+        if type(self.lateral_magnitude_feature) is not bool:
+            raise ValueError("lateral_magnitude_feature must be a bool")
+        if self.lateral_magnitude_feature and self.architecture_version not in ROLE_FORCE_V2_ARCHITECTURE_VERSIONS:
+            raise ValueError("lateral_magnitude_feature is only supported on role-v2 architectures")
+        floor = self.role_gate_residual_floor
+        if isinstance(floor, bool) or not isinstance(floor, (int, float)) or not math.isfinite(floor) or not 0.0 <= floor <= 1.0:
+            raise ValueError("role_gate_residual_floor must be finite and in [0, 1]")
         if self.force_prediction_steps is not None:
             if type(self.force_prediction_steps) is not int or not 1 <= self.force_prediction_steps <= self.chunk_len:
                 raise ValueError("force_prediction_steps must be an integer between 1 and chunk_len")
@@ -403,7 +427,27 @@ class ACTAlignedHighRateConfig(ACTAlignedConfig):
 
     @property
     def force_encoder_token_count(self) -> int:
+        if self.architecture_version in ROLE_FORCE_V2_ARCHITECTURE_VERSIONS:
+            return 3 * self.max_online_force_intervals + 3
         return self.max_online_force_intervals + 1
+
+    @classmethod
+    def role_v2(cls, **overrides: Any) -> "ACTAlignedHighRateConfig":
+        values: dict[str, Any] = {
+            "architecture_version": ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION,
+            "local_force_dim": 64,
+        }
+        values.update(overrides)
+        return cls(**values)
+
+    @classmethod
+    def motion_role_v2(cls, **overrides: Any) -> "ACTAlignedHighRateConfig":
+        values: dict[str, Any] = {
+            "architecture_version": ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION,
+            "local_force_dim": 64,
+        }
+        values.update(overrides)
+        return cls(**values)
 
     @classmethod
     def motion_control(cls, **overrides: Any) -> "ACTAlignedHighRateConfig":
@@ -460,8 +504,36 @@ class ACTAlignedHighRateConfig(ACTAlignedConfig):
                 role_feature_dim=self.local_force_dim,
                 force_role_frame="source_measurement_frame_no_rotation",
             )
-            if self.architecture_version == ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION:
+            if self.architecture_version in ROLE_FORCE_V2_ARCHITECTURE_VERSIONS:
+                metadata.update(
+                    role_preserving_stage2=True,
+                    role_visual_queries=3,
+                    role_adaptive_gating=True,
+                    role_gate_residual_floor=self.role_gate_residual_floor,
+                    lateral_magnitude_feature=self.lateral_magnitude_feature,
+                    policy_special_tokens=(
+                        "z_contact" if self.architecture_version == ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION else "z_motion",
+                        "qpos",
+                        "z_F_lateral",
+                        "z_F_axial",
+                        "z_F_moment",
+                        "z_VF_lateral",
+                        "z_VF_axial",
+                        "z_VF_moment",
+                    ),
+                )
+            if self.architecture_version in {
+                ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION,
+                ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION,
+            }:
                 metadata["contact_posterior_layout"] = "time_aligned_action_plus_fused_role_force"
+                if self.architecture_version == ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION:
+                    metadata["contact_prior_inputs"] = (
+                        "qpos_feature",
+                        "z_F_roles_gated",
+                        "z_VF_roles_gated",
+                        "visual_summary",
+                    )
             else:
                 metadata["motion_posterior_layout"] = "official_action_only"
                 metadata["shared_local_force_encoder"] = False  # Future force is a target only.
@@ -504,4 +576,6 @@ def canonical_model_config(values: dict) -> dict:
             result["online_force_interval_duration_s"] = 1.0 / result.get("policy_sample_rate_hz", 30.0)
         if result.get("future_force_interval_duration_s") is None:
             result["future_force_interval_duration_s"] = 1.0 / result.get("policy_sample_rate_hz", 30.0)
+        result.setdefault("lateral_magnitude_feature", False)
+        result.setdefault("role_gate_residual_floor", 0.25)
     return result

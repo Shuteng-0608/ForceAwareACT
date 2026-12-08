@@ -1,5 +1,7 @@
 """Versioned sampling contract for untouched asynchronous right-arm recordings."""
 
+from __future__ import annotations
+
 from dataclasses import asdict, dataclass
 import math
 from numbers import Real
@@ -12,6 +14,7 @@ WRENCH_SCHEMA_VERSION = "real_robot_right_arm_raw_v3"
 WRENCH_TOPIC = "/io_teleop/right/ft_sensor"
 WRENCH_AXES = ("Fx", "Fy", "Fz", "Tx", "Ty", "Tz")
 WRENCH_UNITS = ("N", "N", "N", "N*m", "N*m", "N*m")
+FORCE_NORMALIZATION_MODES = ("per_axis_zscore", "role_zero_preserving_isotropic")
 LEGACY_REAL_ROBOT_SAMPLING_VERSION = "right_arm_available_clock_100hz_torque300hz_v1"
 REAL_ROBOT_SAMPLING_VERSION = "right_arm_available_clock_100hz_torque300hz_phase_v2"
 INDEPENDENT_HISTORY_SAMPLING_VERSION = "right_arm_available_clock_100hz_torque300hz_history_v3"
@@ -46,10 +49,17 @@ class RealRobotDataConfig:
     force_std_floor: tuple[float, ...] | None = None
     # Physical units, inclusive +/- threshold. None preserves old checkpoints.
     force_deadband_thresholds: tuple[float, ...] | None = None
+    # None preserves old per-axis z-score checkpoints verbatim.
+    force_normalization_mode: str | None = None
 
     def __post_init__(self):
         if self.force_representation not in {"joint_torque7", "flange_force3", "end_effector_wrench6", "end_effector_force3"}:
             raise ValueError("unsupported force_representation")
+        if self.force_normalization_mode is not None:
+            if self.force_normalization_mode not in FORCE_NORMALIZATION_MODES:
+                raise ValueError(f"force_normalization_mode must be one of {FORCE_NORMALIZATION_MODES!r}")
+            if self.force_normalization_mode == "role_zero_preserving_isotropic" and self.force_representation != "end_effector_wrench6":
+                raise ValueError("role_zero_preserving_isotropic normalization requires end_effector_wrench6")
         if self.force_deadband_thresholds is not None:
             values = self.force_deadband_thresholds
             if (not isinstance(values, (tuple, list)) or len(values) != self.force_dim
@@ -181,7 +191,7 @@ class RealRobotDataConfig:
     def to_dict(self):
         values = asdict(self)
         for name in ("wrench_component_units", "wrench_frame", "force_std_floor",
-                     "force_deadband_thresholds",
+                     "force_deadband_thresholds", "force_normalization_mode",
                      "history_interval_ms", "history_max_samples_per_interval",
                      "future_force_interval_ms", "future_force_max_samples_per_interval"):
             if values[name] is None:
@@ -242,8 +252,18 @@ class RealRobotDataConfig:
                           force_coordinate_frame=self.wrench_frame,
                           force_reference_point="sensor measurement reference; no spatial transform applied",
                           force_units_provenance="explicit training configuration; raw source_native metadata retained",
-                          normalization_policy="training native samples once; per-axis z-score with configured floors; no clipping",
+                          normalization_policy=(
+                              "training native samples once; zero-preserving role-isotropic RMS scaling with configured floors; no clipping"
+                              if self.force_normalization_mode == "role_zero_preserving_isotropic"
+                              else "training native samples once; per-axis z-score with configured floors; no clipping"
+                          ),
                           additional_gravity_compensation=False)
+            if self.force_normalization_mode is not None:
+                result["force_normalization_mode"] = self.force_normalization_mode
+            if self.force_normalization_mode == "role_zero_preserving_isotropic":
+                result["force_role_scale_groups"] = {
+                    "lateral_xy": [0, 1], "axial_z": [2], "moment_xy": [3, 4], "moment_z": [5],
+                }
             if self.force_representation == "end_effector_force3":
                 result.pop("torque_unit")
                 result.update(force_unit="N", source_force_axes=WRENCH_AXES,
