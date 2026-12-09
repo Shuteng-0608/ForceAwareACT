@@ -11,6 +11,8 @@ from force_aware_act.models.act_aligned.config import (
     ACTAlignedHighRateConfig,
     ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION,
     ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_FORCE_V3_ARCHITECTURE_VERSION,
+    ROLE_FORCE_V2_OR_V3_ARCHITECTURE_VERSIONS,
 )
 from force_aware_act.models.act_aligned.contracts import (
     ROLE_V2_POLICY_SPECIAL_TOKEN_NAMES,
@@ -21,9 +23,11 @@ from force_aware_act.models.act_aligned.role_force import (
     RoleForceEncoderV2,
     RoleForceHeads,
     RoleForceHeadsV2,
+    RoleForceHeadsV3,
 )
 from force_aware_act.models.act_aligned.contact_latent import (
     ACTAlignedHighRateContactPosterior,
+    ACTAlignedRoleContactPosterior,
     ACTAlignedRoleContactPrior,
 )
 from force_aware_act.models.act_aligned.fusion import (
@@ -52,8 +56,23 @@ class ACTAlignedHighRateContactCVAEPolicy(ACTAlignedContactCVAEPolicy):
         self._initialize_common_modules(config)
         role_v1 = config.architecture_version == ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION
         role_v2 = config.architecture_version == ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION
-        self.contact_posterior = ACTAlignedHighRateContactPosterior(config)
-        if role_v2:
+        role_v3 = config.architecture_version == ACT_ALIGNED_ROLE_FORCE_V3_ARCHITECTURE_VERSION
+        if role_v3:
+            self.policy_special_token_names = ROLE_V2_POLICY_SPECIAL_TOKEN_NAMES
+            self.policy_special_position = TokenTypeEmbedding(
+                len(ROLE_V2_POLICY_SPECIAL_TOKEN_NAMES),
+                config.d_model,
+            )
+            self.high_rate_force_encoder = RoleForceEncoderV2(config, include_posterior_fusion=False)
+            self.posterior_force_encoder = RoleForceEncoderV2(config, include_posterior_fusion=False)
+            self.online_force_encoder = ACTAlignedRoleOnlineForceIntervalEncoder(config)
+            self.force_vision_fusion = ACTAlignedRoleForceVisionFusion(config)
+            self.role_gate = RoleAdaptiveGate(config)
+            self.contact_posterior = ACTAlignedRoleContactPosterior(config)
+            self.contact_prior = ACTAlignedRoleContactPrior(config)
+            self.force_head = RoleForceHeadsV3(config)
+        elif role_v2:
+            self.contact_posterior = ACTAlignedHighRateContactPosterior(config)
             self.policy_special_token_names = ROLE_V2_POLICY_SPECIAL_TOKEN_NAMES
             self.policy_special_position = TokenTypeEmbedding(
                 len(ROLE_V2_POLICY_SPECIAL_TOKEN_NAMES),
@@ -66,10 +85,12 @@ class ACTAlignedHighRateContactCVAEPolicy(ACTAlignedContactCVAEPolicy):
             self.contact_prior = ACTAlignedRoleContactPrior(config)
             self.force_head = RoleForceHeadsV2(config)
         elif role_v1:
+            self.contact_posterior = ACTAlignedHighRateContactPosterior(config)
             self.high_rate_force_encoder = RoleForceEncoder(config)
             self.online_force_encoder = ACTAlignedOnlineForceIntervalEncoder(config)
             self.force_head = RoleForceHeads(config)
         else:
+            self.contact_posterior = ACTAlignedHighRateContactPosterior(config)
             self.high_rate_force_encoder = ACTAlignedHighRateForceEncoder(config)
             self.online_force_encoder = ACTAlignedOnlineForceIntervalEncoder(config)
             self.high_rate_force_head = nn.Linear(
@@ -80,6 +101,14 @@ class ACTAlignedHighRateContactCVAEPolicy(ACTAlignedContactCVAEPolicy):
     @property
     def _is_role_v2(self) -> bool:
         return self.config.architecture_version == ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION
+
+    @property
+    def _is_role_v3(self) -> bool:
+        return self.config.architecture_version == ACT_ALIGNED_ROLE_FORCE_V3_ARCHITECTURE_VERSION
+
+    @property
+    def _uses_role_online_v2(self) -> bool:
+        return self.config.architecture_version in ROLE_FORCE_V2_OR_V3_ARCHITECTURE_VERSIONS
 
     def forward(
         self,
@@ -107,8 +136,8 @@ class ACTAlignedHighRateContactCVAEPolicy(ACTAlignedContactCVAEPolicy):
             online_force_sample_padding_mask,
             online_force_interval_padding_mask,
         )
-        prior_force = online["z_F_roles_gated"] if self._is_role_v2 else online["z_F_online"]
-        prior_vision = online["z_VF_roles_gated"] if self._is_role_v2 else online["z_VF"]
+        prior_force = online["z_F_roles_gated"] if self._uses_role_online_v2 else online["z_F_online"]
+        prior_vision = online["z_VF_roles_gated"] if self._uses_role_online_v2 else online["z_VF"]
         prior_mean, prior_log_variance, prior_latent = self.contact_prior(
             online["qpos_feature"],
             prior_force,
@@ -178,16 +207,20 @@ class ACTAlignedHighRateContactCVAEPolicy(ACTAlignedContactCVAEPolicy):
             online_force_sample_padding_mask,
             online_force_interval_padding_mask,
         )
-        future_kwargs = {"output_mode": "posterior"} if self._is_role_v2 else {}
-        future_force_tokens = self.high_rate_force_encoder(
-            future_force_intervals,
-            future_force_relative_time,
-            future_force_sample_padding_mask,
-            future_force_interval_padding_mask,
-            **future_kwargs,
-        )
-        posterior_mean, posterior_log_variance, posterior_latent = (
-            self.contact_posterior(
+        if self._is_role_v3:
+            future_force_tokens = self.posterior_force_encoder(
+                future_force_intervals,
+                future_force_relative_time,
+                future_force_sample_padding_mask,
+                future_force_interval_padding_mask,
+                output_mode="roles",
+            )
+            (
+                posterior_mean,
+                posterior_log_variance,
+                posterior_latent,
+                posterior_role_gates,
+            ) = self.contact_posterior(
                 qpos,
                 action_chunk,
                 future_force_tokens,
@@ -197,10 +230,31 @@ class ACTAlignedHighRateContactCVAEPolicy(ACTAlignedContactCVAEPolicy):
                 ),
                 sample=sample_posterior,
             )
-        )
+        else:
+            future_kwargs = {"output_mode": "posterior"} if self._is_role_v2 else {}
+            future_force_tokens = self.high_rate_force_encoder(
+                future_force_intervals,
+                future_force_relative_time,
+                future_force_sample_padding_mask,
+                future_force_interval_padding_mask,
+                **future_kwargs,
+            )
+            posterior_mean, posterior_log_variance, posterior_latent = (
+                self.contact_posterior(
+                    qpos,
+                    action_chunk,
+                    future_force_tokens,
+                    action_padding_mask=action_padding_mask,
+                    future_force_interval_padding_mask=(
+                        future_force_interval_padding_mask
+                    ),
+                    sample=sample_posterior,
+                )
+            )
+            posterior_role_gates = None
         # Prior matching is intentionally isolated from all shared encoders.
-        prior_force = online["z_F_roles_gated"] if self._is_role_v2 else online["z_F_online"]
-        prior_vision = online["z_VF_roles_gated"] if self._is_role_v2 else online["z_VF"]
+        prior_force = online["z_F_roles_gated"] if self._uses_role_online_v2 else online["z_F_online"]
+        prior_vision = online["z_VF_roles_gated"] if self._uses_role_online_v2 else online["z_VF"]
         prior_mean, prior_log_variance, prior_latent = self.contact_prior(
             online["qpos_feature"].detach(),
             prior_force.detach(),
@@ -213,8 +267,10 @@ class ACTAlignedHighRateContactCVAEPolicy(ACTAlignedContactCVAEPolicy):
             online,
             return_intermediate_decoder=return_intermediate_decoder,
         )
+        extra = {"posterior_role_gates": posterior_role_gates} if posterior_role_gates is not None else {}
         return {
             **online,
+            **extra,
             "future_force_interval_tokens": future_force_tokens,
             "mu_contact": posterior_mean,
             "logvar_contact": posterior_log_variance,
@@ -245,7 +301,7 @@ class ACTAlignedHighRateContactCVAEPolicy(ACTAlignedContactCVAEPolicy):
             )
         visual_tokens, visual_position = self.vision_backbone(images)
         qpos_token = self.qpos_adapter(qpos)
-        if self._is_role_v2:
+        if self._uses_role_online_v2:
             role_interval_tokens = self.high_rate_force_encoder(
                 force_intervals,
                 relative_time,
@@ -315,6 +371,7 @@ class ACTAlignedHighRateContactCVAEPolicy(ACTAlignedContactCVAEPolicy):
         if self.config.architecture_version in {
             ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION,
             ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION,
+            ACT_ALIGNED_ROLE_FORCE_V3_ARCHITECTURE_VERSION,
         }:
             return self.force_head(force_hidden)
         return super()._predict_force(force_hidden)
@@ -375,7 +432,7 @@ class ACTAlignedHighRateContactCVAEPolicy(ACTAlignedContactCVAEPolicy):
         *,
         return_intermediate_decoder: bool,
     ) -> Dict[str, torch.Tensor]:
-        if self._is_role_v2:
+        if self._uses_role_online_v2:
             policy_tokens, policy_position = self._assemble_role_v2_policy_input(
                 contact_latent=contact_latent,
                 online=online,

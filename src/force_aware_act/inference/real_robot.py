@@ -411,13 +411,17 @@ class RealRobotPolicyAdapter:
                     output = self.model(*arguments)
         result = {}
         for key, prefix in (("pred_action", "action"), ("pred_force", "force"),
-                            ("pred_force_highrate", "force")):
+                            ("pred_force_residual", "force"), ("pred_force_highrate", "force")):
             if key not in output:
                 continue
             prediction = output[key]
-            physical = (prediction * prediction.new_tensor(self.normalization[f"{prefix}_std"])
-                        + prediction.new_tensor(self.normalization[f"{prefix}_mean"]))
-            if key == "pred_force_highrate":
+            std = prediction.new_tensor(self.normalization[f"{prefix}_std"])
+            if key == "pred_force_residual":
+                # Residual is a centered delta around pred_force; scale only, no mean shift.
+                physical = prediction * std
+            else:
+                physical = prediction * std + prediction.new_tensor(self.normalization[f"{prefix}_mean"])
+            if key in ("pred_force_highrate", "pred_force_residual"):
                 # The shared head reserves capacity for irregular input bursts.
                 # Only nominal future slots are supervised; capacity padding
                 # is not a prediction (3 slots per 10 ms or 15 per 50 ms).
@@ -437,6 +441,8 @@ class RealRobotPolicyAdapter:
                 result["pred_force_highrate_timestamps_ns"] = (
                     int(anchor_ns) + offsets.reshape(physical.shape[1], n)
                 )
+        if "pred_force" in result and self.data_config.future_force_target_mode is not None:
+            result["pred_force_semantics"] = self.data_config.resolved_future_force_target_mode
         return result
 
 

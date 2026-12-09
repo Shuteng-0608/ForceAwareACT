@@ -20,6 +20,8 @@ ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION = "act_aligned_contact_wrench_roles_
 ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION = "act_aligned_motion_wrench_roles_v1"
 ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION = "act_aligned_contact_wrench_roles_v2"
 ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION = "act_aligned_motion_wrench_roles_v2"
+ACT_ALIGNED_ROLE_FORCE_V3_ARCHITECTURE_VERSION = "act_aligned_contact_wrench_roles_v3"
+ACT_ALIGNED_ROLE_MOTION_V3_ARCHITECTURE_VERSION = "act_aligned_motion_wrench_roles_v3"
 ROLE_FORCE_V1_ARCHITECTURE_VERSIONS = {
     ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION,
     ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
@@ -28,8 +30,15 @@ ROLE_FORCE_V2_ARCHITECTURE_VERSIONS = {
     ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION,
     ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION,
 }
+ROLE_FORCE_V3_ARCHITECTURE_VERSIONS = {
+    ACT_ALIGNED_ROLE_FORCE_V3_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_MOTION_V3_ARCHITECTURE_VERSION,
+}
+ROLE_FORCE_V2_OR_V3_ARCHITECTURE_VERSIONS = (
+    ROLE_FORCE_V2_ARCHITECTURE_VERSIONS | ROLE_FORCE_V3_ARCHITECTURE_VERSIONS
+)
 ROLE_FORCE_ARCHITECTURE_VERSIONS = (
-    ROLE_FORCE_V1_ARCHITECTURE_VERSIONS | ROLE_FORCE_V2_ARCHITECTURE_VERSIONS
+    ROLE_FORCE_V1_ARCHITECTURE_VERSIONS | ROLE_FORCE_V2_OR_V3_ARCHITECTURE_VERSIONS
 )
 ACT_ALIGNED_HIGH_RATE_MOTION_ARCHITECTURE_VERSION = (
     "act_aligned_motion_cvae_highrate_force_v2"
@@ -43,6 +52,7 @@ _MOTION_ARCHITECTURE_VERSIONS = {
     ACT_ALIGNED_HIGH_RATE_MOTION_ARCHITECTURE_VERSION,
     ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
     ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_MOTION_V3_ARCHITECTURE_VERSION,
 }
 _DUAL_ZERO_ARCHITECTURE_VERSIONS = {
     ACT_ALIGNED_HIGH_RATE_DUAL_ZERO_ARCHITECTURE_VERSION,
@@ -205,6 +215,9 @@ class ACTAlignedConfig:
 
     @property
     def contact_posterior_token_count(self) -> int:
+        if self.architecture_version == ACT_ALIGNED_ROLE_FORCE_V3_ARCHITECTURE_VERSION:
+            # [CLS, qpos, 3 * force_prediction_len future role tokens, K action tokens]
+            return 2 + 3 * self.force_prediction_len + self.chunk_len
         # [CLS, qpos, K time-aligned action-force tokens]
         return self.chunk_len + 2
 
@@ -223,7 +236,7 @@ class ACTAlignedConfig:
         if self.architecture_version in _DUAL_ZERO_ARCHITECTURE_VERSIONS:
             # [qpos, z_F_online, z_VF, visual tokens]
             return self.visual_token_count + 3
-        if self.architecture_version in ROLE_FORCE_V2_ARCHITECTURE_VERSIONS:
+        if self.architecture_version in ROLE_FORCE_V2_OR_V3_ARCHITECTURE_VERSIONS:
             # [z, qpos, 3 role force tokens, 3 role vision-force tokens, visual tokens]
             return self.visual_token_count + 8
         # [z, qpos, z_F_online, z_VF, visual tokens]
@@ -330,8 +343,8 @@ class ACTAlignedHighRateConfig(ACTAlignedConfig):
             raise ValueError("strict_force_horizon must be a bool")
         if type(self.lateral_magnitude_feature) is not bool:
             raise ValueError("lateral_magnitude_feature must be a bool")
-        if self.lateral_magnitude_feature and self.architecture_version not in ROLE_FORCE_V2_ARCHITECTURE_VERSIONS:
-            raise ValueError("lateral_magnitude_feature is only supported on role-v2 architectures")
+        if self.lateral_magnitude_feature and self.architecture_version not in ROLE_FORCE_V2_OR_V3_ARCHITECTURE_VERSIONS:
+            raise ValueError("lateral_magnitude_feature is only supported on role-v2/v3 architectures")
         floor = self.role_gate_residual_floor
         if isinstance(floor, bool) or not isinstance(floor, (int, float)) or not math.isfinite(floor) or not 0.0 <= floor <= 1.0:
             raise ValueError("role_gate_residual_floor must be finite and in [0, 1]")
@@ -427,7 +440,7 @@ class ACTAlignedHighRateConfig(ACTAlignedConfig):
 
     @property
     def force_encoder_token_count(self) -> int:
-        if self.architecture_version in ROLE_FORCE_V2_ARCHITECTURE_VERSIONS:
+        if self.architecture_version in ROLE_FORCE_V2_OR_V3_ARCHITECTURE_VERSIONS:
             return 3 * self.max_online_force_intervals + 3
         return self.max_online_force_intervals + 1
 
@@ -444,6 +457,24 @@ class ACTAlignedHighRateConfig(ACTAlignedConfig):
     def motion_role_v2(cls, **overrides: Any) -> "ACTAlignedHighRateConfig":
         values: dict[str, Any] = {
             "architecture_version": ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION,
+            "local_force_dim": 64,
+        }
+        values.update(overrides)
+        return cls(**values)
+
+    @classmethod
+    def role_v3(cls, **overrides: Any) -> "ACTAlignedHighRateConfig":
+        values: dict[str, Any] = {
+            "architecture_version": ACT_ALIGNED_ROLE_FORCE_V3_ARCHITECTURE_VERSION,
+            "local_force_dim": 64,
+        }
+        values.update(overrides)
+        return cls(**values)
+
+    @classmethod
+    def motion_role_v3(cls, **overrides: Any) -> "ACTAlignedHighRateConfig":
+        values: dict[str, Any] = {
+            "architecture_version": ACT_ALIGNED_ROLE_MOTION_V3_ARCHITECTURE_VERSION,
             "local_force_dim": 64,
         }
         values.update(overrides)
@@ -504,7 +535,7 @@ class ACTAlignedHighRateConfig(ACTAlignedConfig):
                 role_feature_dim=self.local_force_dim,
                 force_role_frame="source_measurement_frame_no_rotation",
             )
-            if self.architecture_version in ROLE_FORCE_V2_ARCHITECTURE_VERSIONS:
+            if self.architecture_version in ROLE_FORCE_V2_OR_V3_ARCHITECTURE_VERSIONS:
                 metadata.update(
                     role_preserving_stage2=True,
                     role_visual_queries=3,
@@ -512,7 +543,12 @@ class ACTAlignedHighRateConfig(ACTAlignedConfig):
                     role_gate_residual_floor=self.role_gate_residual_floor,
                     lateral_magnitude_feature=self.lateral_magnitude_feature,
                     policy_special_tokens=(
-                        "z_contact" if self.architecture_version == ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION else "z_motion",
+                        "z_contact"
+                        if self.architecture_version in {
+                            ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION,
+                            ACT_ALIGNED_ROLE_FORCE_V3_ARCHITECTURE_VERSION,
+                        }
+                        else "z_motion",
                         "qpos",
                         "z_F_lateral",
                         "z_F_axial",
@@ -522,12 +558,24 @@ class ACTAlignedHighRateConfig(ACTAlignedConfig):
                         "z_VF_moment",
                     ),
                 )
+            if self.architecture_version in ROLE_FORCE_V3_ARCHITECTURE_VERSIONS:
+                metadata.update(
+                    force_head="role_dual_granularity_mean_residual_v3",
+                    shared_local_force_encoder=False,
+                )
             if self.architecture_version in {
                 ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION,
                 ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION,
+                ACT_ALIGNED_ROLE_FORCE_V3_ARCHITECTURE_VERSION,
             }:
-                metadata["contact_posterior_layout"] = "time_aligned_action_plus_fused_role_force"
-                if self.architecture_version == ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION:
+                if self.architecture_version == ACT_ALIGNED_ROLE_FORCE_V3_ARCHITECTURE_VERSION:
+                    metadata["contact_posterior_layout"] = "role_preserving_sequence_interaction_v3"
+                else:
+                    metadata["contact_posterior_layout"] = "time_aligned_action_plus_fused_role_force"
+                if self.architecture_version in {
+                    ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION,
+                    ACT_ALIGNED_ROLE_FORCE_V3_ARCHITECTURE_VERSION,
+                }:
                     metadata["contact_prior_inputs"] = (
                         "qpos_feature",
                         "z_F_roles_gated",

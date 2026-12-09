@@ -7,6 +7,7 @@ import torch
 
 from force_aware_act.act_aligned_training.high_rate_losses import (
     masked_optional_l1_loss, masked_interval_balanced_high_rate_l1_loss,
+    role_weighted_temporal_diff_l1_loss,
 )
 
 
@@ -17,6 +18,17 @@ def training_components(outputs, batch, *, include_roles=False):
     groups = (("force", slice(0, 3)), ("moment", slice(3, 6)))
     if include_roles:
         groups += (("lateral_force", slice(0, 2)), ("axial_force", slice(2, 3)))
+    has_dual_gran = "pred_force_residual" in outputs
+    if has_dual_gran:
+        valid = ~batch.future_force_sample_padding_mask
+        valid_f = valid.unsqueeze(-1).to(dtype=batch.future_force_intervals.dtype)
+        counts = valid_f.sum(dim=2, keepdim=True).clamp_min(1.0)
+        interval_mean = (
+            batch.future_force_intervals.masked_fill(~valid.unsqueeze(-1), 0.0) * valid_f
+        ).sum(dim=2, keepdim=True) / counts
+        target_residual = (batch.future_force_intervals - interval_mean).masked_fill(
+            ~valid.unsqueeze(-1), 0.0
+        )
     for label, section in groups:
         result[f"loss_{label}_xyz"] = masked_optional_l1_loss(
             outputs["pred_force"][..., section], batch.future_force_target[..., section],
@@ -24,6 +36,14 @@ def training_components(outputs, batch, *, include_roles=False):
         result[f"loss_{label}_highrate_xyz"] = masked_interval_balanced_high_rate_l1_loss(
             outputs["pred_force_highrate"][..., section], batch.future_force_intervals[..., section],
             batch.future_force_sample_padding_mask, batch.future_force_interval_padding_mask, name=label)
+        if has_dual_gran:
+            result[f"loss_{label}_residual_xyz"] = masked_interval_balanced_high_rate_l1_loss(
+                outputs["pred_force_residual"][..., section], target_residual[..., section],
+                batch.future_force_sample_padding_mask, batch.future_force_interval_padding_mask,
+                name=f"{label}_residual")
+            result[f"loss_{label}_diff_xyz"] = role_weighted_temporal_diff_l1_loss(
+                outputs["pred_force_highrate"][..., section], batch.future_force_intervals[..., section],
+                batch.future_force_sample_padding_mask, role_weights=None, name=f"{label}_diff")
     return result
 
 
@@ -124,14 +144,47 @@ def evaluate_sensor_force(kind, model, batches, normalization, device, *, force_
                 add("action_free_mae_rad", outputs["pred_action"], batch.action_chunk,
                     batch.action_padding_mask | is_contact[:, None], normalization.action_std)
             count = force_evaluation_steps or model.config.force_prediction_len
-            for suffix, prediction, target, padding in (
+            has_dual_gran = "pred_force_residual" in outputs
+            coarse_suffix = "_state" if has_dual_gran else "_endpoint"
+            pairs = [
                 ("", outputs["pred_force_highrate"], batch.future_force_intervals, batch.future_force_sample_padding_mask),
-                ("_endpoint", outputs["pred_force"], batch.future_force_target, batch.force_target_padding_mask),
-            ):
+                (coarse_suffix, outputs["pred_force"], batch.future_force_target, batch.force_target_padding_mask),
+            ]
+            if has_dual_gran:
+                fut_sliced = batch.future_force_intervals[:, :count]
+                mask_sliced = batch.future_force_sample_padding_mask[:, :count]
+                valid = ~mask_sliced
+                valid_f = valid.unsqueeze(-1).to(dtype=fut_sliced.dtype)
+                counts = valid_f.sum(dim=2, keepdim=True).clamp_min(1.0)
+                fut_mean = (fut_sliced.masked_fill(~valid.unsqueeze(-1), 0.0) * valid_f).sum(dim=2, keepdim=True) / counts
+                res_target = (fut_sliced - fut_mean).masked_fill(~valid.unsqueeze(-1), 0.0)
+                pairs.append(("_residual", outputs["pred_force_residual"], res_target, mask_sliced))
+
+                pred_hr = outputs["pred_force_highrate"][:, :count]
+                pred_flat = pred_hr.reshape(pred_hr.shape[0], -1, dimension)
+                targ_flat = fut_sliced.reshape(fut_sliced.shape[0], -1, dimension)
+                mask_flat = mask_sliced.reshape(mask_sliced.shape[0], -1)
+                if pred_flat.shape[1] >= 2:
+                    diff_pred = pred_flat[:, 1:] - pred_flat[:, :-1]
+                    diff_targ = targ_flat[:, 1:] - targ_flat[:, :-1]
+                    diff_mask = mask_flat[:, :-1] | mask_flat[:, 1:]
+                    diff_hold = torch.zeros_like(diff_pred)
+                    if dimension == 6:
+                        add("wrench_diff_normalized_mae", diff_pred, diff_targ, diff_mask, [1.] * 6)
+                    for label, section, unit in groups:
+                        std = normalization.force_std[section]
+                        add(f"{label}_diff_mae_{unit}", diff_pred[..., section], diff_targ[..., section], diff_mask, std)
+                        add(f"{label}_hold_diff_mae_{unit}", diff_hold[..., section], diff_targ[..., section], diff_mask, std)
+                        add(f"{label}_diff_normalized_mae", diff_pred[..., section], diff_targ[..., section], diff_mask, [1.] * len(std))
+
+            for suffix, prediction, target, padding in pairs:
                 prediction, target, padding = prediction[:, :count], target[:, :count], padding[:, :count]
                 if prediction.shape != target.shape:
                     raise ValueError("wrench predictions and labels disagree")
-                hold_target = hold.view(len(hold), *([1] * (target.ndim - 2)), dimension).expand_as(target)
+                if suffix == "_residual":
+                    hold_target = torch.zeros_like(target)
+                else:
+                    hold_target = hold.view(len(hold), *([1] * (target.ndim - 2)), dimension).expand_as(target)
                 if dimension == 6:
                     add(f"wrench{suffix}_normalized_mae", prediction, target, padding, [1.] * 6)
                 for label, section, unit in groups:

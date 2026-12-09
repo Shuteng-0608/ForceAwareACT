@@ -144,6 +144,92 @@ def role_weighted_interval_balanced_high_rate_l1_loss(
     return total
 
 
+def role_weighted_temporal_diff_l1_loss(
+    prediction: torch.Tensor,
+    target: torch.Tensor,
+    sample_padding_mask: torch.Tensor,
+    *,
+    role_weights: Optional[tuple[float, float, float]],
+    name: str,
+) -> torch.Tensor:
+    """First-order temporal increment L1 across consecutive valid native-rate slots."""
+
+    if prediction.shape != target.shape or prediction.ndim != 4:
+        raise ValueError(f"{name} prediction/target must share shape [B, K, S, F]")
+    if sample_padding_mask.shape != prediction.shape[:3] or sample_padding_mask.dtype is not torch.bool:
+        raise ValueError(f"{name} sample mask must have shape [B, K, S] and bool dtype")
+    pred_flat = prediction.reshape(prediction.shape[0], -1, prediction.shape[-1])
+    targ_flat = target.reshape(target.shape[0], -1, target.shape[-1])
+    mask_flat = sample_padding_mask.reshape(sample_padding_mask.shape[0], -1)
+    if pred_flat.shape[1] < 2:
+        return pred_flat.sum() * 0.0
+    pair_mask = mask_flat[:, :-1] | mask_flat[:, 1:]
+    return role_weighted_optional_l1_loss(
+        pred_flat[:, 1:] - pred_flat[:, :-1],
+        targ_flat[:, 1:] - targ_flat[:, :-1],
+        pair_mask,
+        role_weights=role_weights,
+        name=name,
+    )
+
+
+def compute_dual_granularity_force_losses(
+    outputs: Mapping[str, torch.Tensor],
+    force_target: torch.Tensor,
+    high_rate_force_target: torch.Tensor,
+    force_interval_padding_mask: torch.Tensor,
+    force_sample_padding_mask: torch.Tensor,
+    force_target_padding_mask: Optional[torch.Tensor] = None,
+    *,
+    role_weights: Optional[tuple[float, float, float]] = None,
+    diff_weight: float = 1.0,
+) -> Dict[str, torch.Tensor]:
+    """Coarse interval-mean state L1 + zero-mean residual L1 + 1st-order temporal diff L1."""
+
+    state_mask = (
+        force_interval_padding_mask
+        if force_target_padding_mask is None
+        else force_target_padding_mask
+    )
+    state_loss = role_weighted_optional_l1_loss(
+        outputs["pred_force"],
+        force_target,
+        state_mask,
+        role_weights=role_weights,
+        name="force_interval_state",
+    )
+    valid = ~force_sample_padding_mask
+    valid_f = valid.unsqueeze(-1).to(dtype=high_rate_force_target.dtype)
+    counts = valid_f.sum(dim=2, keepdim=True).clamp_min(1.0)
+    interval_mean = (
+        high_rate_force_target.masked_fill(~valid.unsqueeze(-1), 0.0) * valid_f
+    ).sum(dim=2, keepdim=True) / counts
+    target_residual = (high_rate_force_target - interval_mean).masked_fill(
+        ~valid.unsqueeze(-1), 0.0
+    )
+    residual_loss = role_weighted_interval_balanced_high_rate_l1_loss(
+        outputs["pred_force_residual"],
+        target_residual,
+        force_sample_padding_mask,
+        force_interval_padding_mask,
+        role_weights=role_weights,
+        name="force_process_residual",
+    )
+    diff_loss = role_weighted_temporal_diff_l1_loss(
+        outputs["pred_force_highrate"],
+        high_rate_force_target,
+        force_sample_padding_mask,
+        role_weights=role_weights,
+        name="force_process_diff",
+    )
+    return {
+        "loss_force": state_loss,
+        "loss_force_residual": residual_loss,
+        "loss_force_diff": diff_loss,
+        "loss_force_highrate": residual_loss + float(diff_weight) * diff_loss,
+    }
+
+
 class ACTAlignedHighRateCriterion(nn.Module):
     required_output_names = (
         "pred_action",
@@ -183,20 +269,40 @@ class ACTAlignedHighRateCriterion(nn.Module):
         action_loss = masked_l1_loss(
             outputs["pred_action"], action_target, action_padding_mask, name="action"
         )
-        force_loss = role_weighted_optional_l1_loss(
-            outputs["pred_force"], force_target,
-            force_interval_padding_mask if force_target_padding_mask is None else force_target_padding_mask,
-            role_weights=self.config.force_role_loss_weights,
-            name="force_interval_endpoint",
-        )
-        high_rate_force_loss = role_weighted_interval_balanced_high_rate_l1_loss(
-            outputs["pred_force_highrate"],
-            high_rate_force_target,
-            force_sample_padding_mask,
-            force_interval_padding_mask,
-            role_weights=self.config.force_role_loss_weights,
-            name="force_highrate",
-        )
+        if "pred_force_residual" in outputs:
+            diff_weight = (
+                1.0
+                if getattr(self.config, "force_process_diff_weight", None) is None
+                else float(self.config.force_process_diff_weight)
+            )
+            force_losses = compute_dual_granularity_force_losses(
+                outputs,
+                force_target,
+                high_rate_force_target,
+                force_interval_padding_mask,
+                force_sample_padding_mask,
+                force_target_padding_mask,
+                role_weights=self.config.force_role_loss_weights,
+                diff_weight=diff_weight,
+            )
+            force_loss = force_losses["loss_force"]
+            high_rate_force_loss = force_losses["loss_force_highrate"]
+        else:
+            force_losses = None
+            force_loss = role_weighted_optional_l1_loss(
+                outputs["pred_force"], force_target,
+                force_interval_padding_mask if force_target_padding_mask is None else force_target_padding_mask,
+                role_weights=self.config.force_role_loss_weights,
+                name="force_interval_endpoint",
+            )
+            high_rate_force_loss = role_weighted_interval_balanced_high_rate_l1_loss(
+                outputs["pred_force_highrate"],
+                high_rate_force_target,
+                force_sample_padding_mask,
+                force_interval_padding_mask,
+                role_weights=self.config.force_role_loss_weights,
+                name="force_highrate",
+            )
         posterior_kl = standard_normal_kl(
             outputs["mu_contact"], outputs["logvar_contact"]
         )
@@ -211,7 +317,7 @@ class ACTAlignedHighRateCriterion(nn.Module):
             + beta * posterior_kl
             + self.config.prior_match_weight * prior_match
         )
-        return {
+        result = {
             "loss_total": total,
             "loss_action": action_loss,
             "loss_force": force_loss,
@@ -219,3 +325,7 @@ class ACTAlignedHighRateCriterion(nn.Module):
             "loss_posterior_kl": posterior_kl,
             "loss_prior_match": prior_match,
         }
+        if force_losses is not None:
+            result["loss_force_residual"] = force_losses["loss_force_residual"]
+            result["loss_force_diff"] = force_losses["loss_force_diff"]
+        return result

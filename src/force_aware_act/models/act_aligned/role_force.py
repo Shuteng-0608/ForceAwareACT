@@ -95,6 +95,57 @@ class RoleForceHeads(nn.Module):
                 "pred_force_highrate": torch.cat(intervals, dim=-1)}
 
 
+class RoleForceHeadsV3(nn.Module):
+    """Orthogonal dual-granularity role heads: coarse interval mean + zero-mean residual.
+
+    Every interval k decomposes into:
+    - ``pred_force``: steady coarse contact state mean over interval k (shape ``[B, K_f, 6]``)
+    - ``pred_force_residual``: zero-mean intra-interval dynamic deviation across nominal
+      high-rate slots (shape ``[B, K_f, S_f, 6]``, strictly ``residual.mean(dim=2) == 0``)
+    - ``pred_force_highrate``: ``pred_force.unsqueeze(2) + pred_force_residual``
+    """
+
+    def __init__(self, config):
+        super().__init__()
+        if config.force_dim != 6:
+            raise ValueError("role-v3 prediction requires six sensor wrench channels")
+        self.config = config
+        self.adapters = nn.ModuleDict({
+            name: nn.Sequential(nn.Linear(config.d_model, config.local_force_dim), nn.GELU())
+            for name, _, _ in WRENCH_ROLES
+        })
+        self.state_heads = nn.ModuleDict({
+            name: nn.Linear(config.local_force_dim, end - start)
+            for name, start, end in WRENCH_ROLES
+        })
+        self.residual_heads = nn.ModuleDict({
+            name: nn.Linear(config.local_force_dim, config.max_force_samples_per_interval * (end - start))
+            for name, start, end in WRENCH_ROLES
+        })
+
+    def forward(self, hidden):
+        if hidden.ndim != 3 or hidden.shape[-1] != self.config.d_model:
+            raise ValueError("role head input must have shape [B,K,d_model]")
+        states, residuals, highrates = [], [], []
+        slots = self.config.max_force_samples_per_interval
+        for name, start, end in WRENCH_ROLES:
+            feature = self.adapters[name](hidden)
+            state = self.state_heads[name](feature)
+            raw_res = self.residual_heads[name](feature).reshape(
+                *hidden.shape[:2], slots, end - start,
+            )
+            residual = raw_res - raw_res.mean(dim=2, keepdim=True)
+            highrate = state.unsqueeze(2) + residual
+            states.append(state)
+            residuals.append(residual)
+            highrates.append(highrate)
+        return {
+            "pred_force": torch.cat(states, dim=-1),
+            "pred_force_residual": torch.cat(residuals, dim=-1),
+            "pred_force_highrate": torch.cat(highrates, dim=-1),
+        }
+
+
 class RoleForceEncoderV2(nn.Module):
     """Role-preserving local encoder for wrench_roles_v2.
 
@@ -206,10 +257,23 @@ class RoleAdaptiveGate(nn.Module):
       contact roles gain prominence.
     """
 
-    def __init__(self, config, *, hidden_dim: int | None = None, init_bias: float = 1.0):
+    def __init__(
+        self,
+        config,
+        *,
+        hidden_dim: int | None = None,
+        init_bias: float = 1.0,
+        residual_floor: float | None = None,
+    ):
         super().__init__()
         self.config = config
-        self.residual_floor = float(config.role_gate_residual_floor)
+        self.residual_floor = (
+            float(config.role_gate_residual_floor)
+            if residual_floor is None
+            else float(residual_floor)
+        )
+        if not 0.0 <= self.residual_floor <= 1.0:
+            raise ValueError("residual_floor must be in [0, 1]")
         gate_hidden = min(32, config.d_model) if hidden_dim is None else hidden_dim
         self.gates = nn.ModuleDict()
         for name in ROLE_NAMES:
@@ -219,13 +283,32 @@ class RoleAdaptiveGate(nn.Module):
             self.gates[name] = nn.Sequential(fc1, nn.GELU(), fc2)
 
     def compute_gates(self, role_force_features: torch.Tensor) -> torch.Tensor:
-        if role_force_features.ndim != 3 or tuple(role_force_features.shape[1:]) != (3, self.config.d_model):
-            raise ValueError(f"role_force_features must have shape [B, 3, {self.config.d_model}]")
-        logits = [
-            self.gates[name](role_force_features[:, idx])
-            for idx, name in enumerate(ROLE_NAMES)
-        ]
-        return torch.sigmoid(torch.cat(logits, dim=-1))
+        if role_force_features.ndim == 3 and tuple(role_force_features.shape[1:]) == (3, self.config.d_model):
+            logits = [
+                self.gates[name](role_force_features[:, idx])
+                for idx, name in enumerate(ROLE_NAMES)
+            ]
+            return torch.sigmoid(torch.cat(logits, dim=-1))
+        if (
+            role_force_features.ndim == 4
+            and role_force_features.shape[1] == 3
+            and role_force_features.shape[-1] == self.config.d_model
+        ):
+            logits = [
+                self.gates[name](role_force_features[:, idx]).squeeze(-1)
+                for idx, name in enumerate(ROLE_NAMES)
+            ]
+            return torch.sigmoid(torch.stack(logits, dim=1))
+        raise ValueError(
+            f"role_force_features must have shape [B, 3, {self.config.d_model}] "
+            f"or [B, 3, I, {self.config.d_model}]"
+        )
+
+    def gate_tokens(self, role_features: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """Scale a single role feature tensor [B, 3, D] or [B, 3, I, D] with residual floor."""
+        gates = self.compute_gates(role_features)
+        scale = self.residual_floor + (1.0 - self.residual_floor) * gates.unsqueeze(-1)
+        return scale * role_features, gates
 
     def forward(
         self,
@@ -275,3 +358,54 @@ class RoleForceHeadsV2(nn.Module):
             ))
         return {"pred_force": torch.cat(endpoints, dim=-1),
                 "pred_force_highrate": torch.cat(intervals, dim=-1)}
+
+
+class RoleForceHeadsV3(nn.Module):
+    """Orthogonal dual-granularity role heads: coarse interval mean + zero-mean residual.
+
+    Every interval k decomposes into:
+    - ``pred_force``: steady coarse contact state mean over interval k (shape ``[B, K_f, 6]``)
+    - ``pred_force_residual``: zero-mean intra-interval dynamic deviation across nominal
+      high-rate slots (shape ``[B, K_f, S_f, 6]``, strictly ``residual.mean(dim=2) == 0``)
+    - ``pred_force_highrate``: ``pred_force.unsqueeze(2) + pred_force_residual``
+    """
+
+    def __init__(self, config):
+        super().__init__()
+        if config.force_dim != 6:
+            raise ValueError("role-v3 prediction requires six sensor wrench channels")
+        self.config = config
+        self.adapters = nn.ModuleDict({
+            name: nn.Sequential(nn.Linear(config.d_model, config.local_force_dim), nn.GELU())
+            for name, _, _ in WRENCH_ROLES
+        })
+        self.state_heads = nn.ModuleDict({
+            name: nn.Linear(config.local_force_dim, end - start)
+            for name, start, end in WRENCH_ROLES
+        })
+        self.residual_heads = nn.ModuleDict({
+            name: nn.Linear(config.local_force_dim, config.max_force_samples_per_interval * (end - start))
+            for name, start, end in WRENCH_ROLES
+        })
+
+    def forward(self, hidden):
+        if hidden.ndim != 3 or hidden.shape[-1] != self.config.d_model:
+            raise ValueError("role head input must have shape [B,K,d_model]")
+        states, residuals, highrates = [], [], []
+        slots = self.config.max_force_samples_per_interval
+        for name, start, end in WRENCH_ROLES:
+            feature = self.adapters[name](hidden)
+            state = self.state_heads[name](feature)
+            raw_res = self.residual_heads[name](feature).reshape(
+                *hidden.shape[:2], slots, end - start,
+            )
+            residual = raw_res - raw_res.mean(dim=2, keepdim=True)
+            highrate = state.unsqueeze(2) + residual
+            states.append(state)
+            residuals.append(residual)
+            highrates.append(highrate)
+        return {
+            "pred_force": torch.cat(states, dim=-1),
+            "pred_force_residual": torch.cat(residuals, dim=-1),
+            "pred_force_highrate": torch.cat(highrates, dim=-1),
+        }

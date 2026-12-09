@@ -18,9 +18,11 @@ def resolve_metric_mode(requested, saved_run_config=None):
     return requested or saved
 
 
-def validation_objectives(model_kind, force_representation, selection_metric):
+def validation_objectives(model_kind, force_representation, selection_metric, *, force_target_mode="endpoint"):
     if selection_metric != "episode_macro_action_mae_rad":
         raise ValueError("multi-metric selection requires episode_macro_action_mae_rad")
+    if force_target_mode not in {"endpoint", "interval_mean"}:
+        raise ValueError("force_target_mode must be 'endpoint' or 'interval_mean'")
     metrics = {"action": {"unit": "rad", "checkpoint": "best.pt",
                           "components": {selection_metric: 1.0}}}
     if model_kind != "act":
@@ -32,10 +34,11 @@ def validation_objectives(model_kind, force_representation, selection_metric):
             quantities = [("torque", "nm", "N*m")]
         else:
             raise ValueError("unsupported multi-metric force representation")
+        coarse_tag = "state" if force_target_mode == "interval_mean" else "endpoint"
         for name, suffix, unit in quantities:
             metrics[name] = {
                 "unit": unit, "checkpoint": f"best_{name}.pt",
-                "components": {f"episode_macro_{name}_endpoint_mae_{suffix}": 2.0 / 3.0,
+                "components": {f"episode_macro_{name}_{coarse_tag}_mae_{suffix}": 2.0 / 3.0,
                                f"episode_macro_{name}_mae_{suffix}": 1.0 / 3.0},
             }
     return {"version": "real_robot_validation_objectives_v1", "mode": "multi",

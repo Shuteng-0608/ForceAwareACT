@@ -28,8 +28,10 @@ from .contact_latent_mode import validate_contact_latent_mode
 from force_aware_act.models.act_aligned.config import (
     ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION,
     ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_FORCE_V3_ARCHITECTURE_VERSION,
     ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
     ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_MOTION_V3_ARCHITECTURE_VERSION,
     ROLE_FORCE_ARCHITECTURE_VERSIONS,
 )
 from force_aware_act.models.act_aligned.role_force import ROLE_NAMES
@@ -53,6 +55,8 @@ class RealRobotOptimizationConfig:
     gradient_clip_norm: float = 1.0
     # Optional (lateral, axial, moment) loss weights; None preserves legacy 6-axis mean.
     force_role_loss_weights: tuple[float, float, float] | None = None
+    # Optional weight on 1st-order temporal diff in roles_v3; None preserves legacy.
+    force_process_diff_weight: float | None = None
 
     def __post_init__(self):
         for name, value in vars(self).items():
@@ -65,6 +69,12 @@ class RealRobotOptimizationConfig:
                         raise ValueError("force_role_loss_weights must be 3 finite nonnegative numbers with positive sum")
                     object.__setattr__(self, "force_role_loss_weights", tuple(float(w) for w in value))
                 continue
+            if name == "force_process_diff_weight":
+                if value is not None:
+                    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or value < 0:
+                        raise ValueError("force_process_diff_weight must be finite and non-negative")
+                    object.__setattr__(self, "force_process_diff_weight", float(value))
+                continue
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
                 raise ValueError(f"{name} must be finite numeric")
             if value < 0 or (name in ("learning_rate", "backbone_learning_rate", "action_loss_weight", "gradient_clip_norm") and value == 0):
@@ -74,28 +84,30 @@ class RealRobotOptimizationConfig:
 
     def to_dict(self) -> dict[str, Any]:
         values = asdict(self)
-        if values.get("force_role_loss_weights") is None:
-            values.pop("force_role_loss_weights", None)
+        for key in ("force_role_loss_weights", "force_process_diff_weight"):
+            if values.get(key) is None:
+                values.pop(key, None)
         return values
 
 
 def canonical_training_config(values: dict[str, Any]) -> dict[str, Any]:
     """Compare legacy and role-weighted real-robot training configs."""
     result = dict(values)
-    if result.get("force_role_loss_weights") is None:
-        result.pop("force_role_loss_weights", None)
+    for key in ("force_role_loss_weights", "force_process_diff_weight"):
+        if result.get(key) is None:
+            result.pop(key, None)
     return result
 
 
 def make_model_config(kind, data_config, *, compact=False, chunk_len=100, pretrained=True,
                       force_prediction_steps=None, strict_force_horizon=False,
                       force_architecture="joint", lateral_magnitude_feature=None):
-    if force_architecture not in {"joint", "roles", "roles_v2"}:
-        raise ValueError("force architecture must be joint, roles, or roles_v2")
-    if force_architecture in {"roles", "roles_v2"} and (kind not in {"contact", "motion"} or data_config.force_representation != "end_effector_wrench6"):
+    if force_architecture not in {"joint", "roles", "roles_v2", "roles_v3"}:
+        raise ValueError("force architecture must be joint, roles, roles_v2, or roles_v3")
+    if force_architecture in {"roles", "roles_v2", "roles_v3"} and (kind not in {"contact", "motion"} or data_config.force_representation != "end_effector_wrench6"):
         raise ValueError("role architecture requires contact/motion and sensor wrench6")
-    if lateral_magnitude_feature is not None and force_architecture != "roles_v2":
-        raise ValueError("lateral_magnitude_feature is only supported for roles_v2")
+    if lateral_magnitude_feature is not None and force_architecture not in {"roles_v2", "roles_v3"}:
+        raise ValueError("lateral_magnitude_feature is only supported for roles_v2 and roles_v3")
     if kind not in MODEL_KINDS:
         raise ValueError(f"unknown model kind: {kind}")
     if kind == "act" and (force_prediction_steps is not None or strict_force_horizon):
@@ -129,9 +141,13 @@ def make_model_config(kind, data_config, *, compact=False, chunk_len=100, pretra
     if force_architecture == "roles":
         values["architecture_version"] = (ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION if kind == "contact"
                                            else ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION)
-    elif force_architecture == "roles_v2":
-        values["architecture_version"] = (ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION if kind == "contact"
-                                           else ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION)
+    elif force_architecture in {"roles_v2", "roles_v3"}:
+        if force_architecture == "roles_v2":
+            values["architecture_version"] = (ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION if kind == "contact"
+                                               else ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION)
+        else:
+            values["architecture_version"] = (ACT_ALIGNED_ROLE_FORCE_V3_ARCHITECTURE_VERSION if kind == "contact"
+                                               else ACT_ALIGNED_ROLE_MOTION_V3_ARCHITECTURE_VERSION)
         values["local_force_dim"] = 64
         if lateral_magnitude_feature is None:
             values["lateral_magnitude_feature"] = (
@@ -156,11 +172,13 @@ def build_model(kind: str, model_config: dict[str, Any], *, initialize_pretraine
     if config.architecture_version in {
         ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION,
         ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION,
+        ACT_ALIGNED_ROLE_FORCE_V3_ARCHITECTURE_VERSION,
     } and kind != "contact":
         raise ValueError("role architecture is only supported for contact")
     if config.architecture_version in {
         ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
         ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION,
+        ACT_ALIGNED_ROLE_MOTION_V3_ARCHITECTURE_VERSION,
     } and kind != "motion":
         raise ValueError("motion role architecture is only supported for motion")
     classes = {"contact": ACTAlignedHighRateContactCVAEPolicy,
@@ -204,6 +222,8 @@ def build_criterion(kind, settings):
         values["posterior_kl_weight"] = settings.posterior_kl_weight
         if settings.force_role_loss_weights is not None:
             values["force_role_loss_weights"] = settings.force_role_loss_weights
+        if settings.force_process_diff_weight is not None:
+            values["force_process_diff_weight"] = settings.force_process_diff_weight
     if kind == "contact":
         values["prior_match_weight"] = settings.prior_match_weight
     config_type, criterion_type = {
@@ -284,6 +304,14 @@ def train_step(kind, model, criterion, optimizer, batch, settings, *, posterior_
         gate_means = outputs["role_gates"].detach().mean(dim=0)
         for idx, role_name in enumerate(ROLE_NAMES):
             metrics[f"train_role_gate_{role_name}_mean"] = float(gate_means[idx])
+    if "posterior_role_gates" in outputs:
+        valid_intervals = ~batch.future_force_interval_padding_mask  # [B, K_f]
+        if bool(valid_intervals.any()):
+            valid_f = valid_intervals.unsqueeze(1).to(dtype=outputs["posterior_role_gates"].dtype)
+            denom = valid_f.sum(dim=(0, 2)).clamp_min(1.0)
+            post_gate_means = (outputs["posterior_role_gates"].detach() * valid_f).sum(dim=(0, 2)) / denom
+            for idx, role_name in enumerate(ROLE_NAMES):
+                metrics[f"train_posterior_role_gate_{role_name}_mean"] = float(post_gate_means[idx])
     if kind == "contact":
         beta = settings.posterior_kl_weight if posterior_kl_weight is None else posterior_kl_weight
         metrics.update(posterior_kl_beta=float(beta),

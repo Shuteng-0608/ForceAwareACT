@@ -15,6 +15,7 @@ WRENCH_TOPIC = "/io_teleop/right/ft_sensor"
 WRENCH_AXES = ("Fx", "Fy", "Fz", "Tx", "Ty", "Tz")
 WRENCH_UNITS = ("N", "N", "N", "N*m", "N*m", "N*m")
 FORCE_NORMALIZATION_MODES = ("per_axis_zscore", "role_zero_preserving_isotropic")
+FUTURE_FORCE_TARGET_MODES = ("endpoint", "interval_mean")
 LEGACY_REAL_ROBOT_SAMPLING_VERSION = "right_arm_available_clock_100hz_torque300hz_v1"
 REAL_ROBOT_SAMPLING_VERSION = "right_arm_available_clock_100hz_torque300hz_phase_v2"
 INDEPENDENT_HISTORY_SAMPLING_VERSION = "right_arm_available_clock_100hz_torque300hz_history_v3"
@@ -51,6 +52,8 @@ class RealRobotDataConfig:
     force_deadband_thresholds: tuple[float, ...] | None = None
     # None preserves old per-axis z-score checkpoints verbatim.
     force_normalization_mode: str | None = None
+    # None preserves legacy endpoint targets; "interval_mean" uses coarse block means.
+    future_force_target_mode: str | None = None
 
     def __post_init__(self):
         if self.force_representation not in {"joint_torque7", "flange_force3", "end_effector_wrench6", "end_effector_force3"}:
@@ -60,6 +63,8 @@ class RealRobotDataConfig:
                 raise ValueError(f"force_normalization_mode must be one of {FORCE_NORMALIZATION_MODES!r}")
             if self.force_normalization_mode == "role_zero_preserving_isotropic" and self.force_representation != "end_effector_wrench6":
                 raise ValueError("role_zero_preserving_isotropic normalization requires end_effector_wrench6")
+        if self.future_force_target_mode is not None and self.future_force_target_mode not in FUTURE_FORCE_TARGET_MODES:
+            raise ValueError(f"future_force_target_mode must be one of {FUTURE_FORCE_TARGET_MODES!r}")
         if self.force_deadband_thresholds is not None:
             values = self.force_deadband_thresholds
             if (not isinstance(values, (tuple, list)) or len(values) != self.force_dim
@@ -176,6 +181,10 @@ class RealRobotDataConfig:
         return self.future_force_period_ns * self.torque_rate_hz // 1_000_000_000
 
     @property
+    def resolved_future_force_target_mode(self) -> str:
+        return self.future_force_target_mode or "endpoint"
+
+    @property
     def future_force_sample_capacity(self):
         return (self.max_samples_per_interval if self.future_force_max_samples_per_interval is None
                 else self.future_force_max_samples_per_interval)
@@ -192,6 +201,7 @@ class RealRobotDataConfig:
         values = asdict(self)
         for name in ("wrench_component_units", "wrench_frame", "force_std_floor",
                      "force_deadband_thresholds", "force_normalization_mode",
+                     "future_force_target_mode",
                      "history_interval_ms", "history_max_samples_per_interval",
                      "future_force_interval_ms", "future_force_max_samples_per_interval"):
             if values[name] is None:
@@ -270,13 +280,16 @@ class RealRobotDataConfig:
                               source_force_component_units=WRENCH_UNITS, force_channel_indices=(0, 1, 2),
                               channel_selection="observations/ee_wrench[:, :3]; before normalization and encoding",
                               moment_input=False, moment_target=False)
-        if self.future_force_interval_ms is not None or self.future_force_max_samples_per_interval is not None:
+        if self.future_force_interval_ms is not None or self.future_force_max_samples_per_interval is not None or self.future_force_target_mode is not None:
             result["future_force_packing"] = {
                 "interval_ns": self.future_force_period_ns,
                 "sample_capacity": self.future_force_sample_capacity,
                 "nominal_samples_per_interval": self.samples_per_future_force_interval,
                 "boundary": "(left,right]", "sample_rate_hz": self.torque_rate_hz,
                 "packing": "fixed_nominal_slots_with_independent_missing_masks"}
+            if self.future_force_target_mode is not None:
+                result["future_force_packing"]["target_mode"] = self.future_force_target_mode
+                result["future_force_target_mode"] = self.future_force_target_mode
         if self.force_deadband_thresholds is not None:
             result["force_preprocessing"] = {
                 "version": "symmetric_physical_deadband_v1",

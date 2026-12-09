@@ -22,6 +22,8 @@ class ACTAlignedHighRateTrainingConfig(ACTAlignedTrainingConfig):
     high_rate_force_loss_weight: float = 0.5
     # Optional (lateral, axial, moment) role loss weights; None preserves legacy 6-axis mean.
     force_role_loss_weights: tuple[float, float, float] | None = None
+    # Optional weight for 1st-order temporal diff in dual-granularity (roles_v3) loss; None preserves legacy.
+    force_process_diff_weight: float | None = None
 
     def __post_init__(self) -> None:
         if self.training_version != ACT_ALIGNED_HIGH_RATE_TRAINING_VERSION:
@@ -51,6 +53,11 @@ class ACTAlignedHighRateTrainingConfig(ACTAlignedTrainingConfig):
                     or sum(weights) <= 0):
                 raise ValueError("force_role_loss_weights must be 3 finite nonnegative numbers with positive sum")
             object.__setattr__(self, "force_role_loss_weights", tuple(float(w) for w in weights))
+        if self.force_process_diff_weight is not None:
+            dw = self.force_process_diff_weight
+            if isinstance(dw, bool) or not isinstance(dw, (int, float)) or not math.isfinite(dw) or dw < 0:
+                raise ValueError("force_process_diff_weight must be finite and non-negative")
+            object.__setattr__(self, "force_process_diff_weight", float(dw))
 
     def checkpoint_metadata(self) -> dict[str, Any]:
         metadata = super().checkpoint_metadata()
@@ -76,4 +83,6 @@ class ACTAlignedHighRateTrainingConfig(ACTAlignedTrainingConfig):
         )
         if self.force_role_loss_weights is not None:
             metadata["force_role_loss_weights"] = self.force_role_loss_weights
+        if self.force_process_diff_weight is not None:
+            metadata["force_process_diff_weight"] = self.force_process_diff_weight
         return metadata

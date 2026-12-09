@@ -349,11 +349,14 @@ def render_report(report):
     if report.get("force_representation") in ("flange_force3", "end_effector_force3"):
         labels.update(loss_force="三维力端点L1", loss_force_highrate="高频三维力L1")
     if report.get("force_representation") == "end_effector_wrench6":
-        labels.update(loss_force="六维端点L1", loss_force_highrate="六维区间L1",
-                      loss_force_xyz="三维力端点L1", loss_moment_xyz="三维力矩端点L1",
+        coarse_label = "六维状态L1" if "loss_force_residual" in report["latest_losses"] else "六维端点L1"
+        labels.update(loss_force=coarse_label, loss_force_highrate="六维过程/区间L1",
+                      loss_force_xyz="三维力粗L1", loss_moment_xyz="三维力矩粗L1",
                       loss_force_highrate_xyz="三维力区间L1", loss_moment_highrate_xyz="三维力矩区间L1")
+    if "loss_force_residual" in report["latest_losses"]:
+        labels.update(loss_force_residual="零均值残差L1", loss_force_diff="时序一阶微分L1")
     if "loss_lateral_force_xyz" in report["latest_losses"]:
-        labels.update(loss_lateral_force_xyz="横向端点L1", loss_axial_force_xyz="轴向端点L1",
+        labels.update(loss_lateral_force_xyz="横向粗L1", loss_axial_force_xyz="轴向粗L1",
                       loss_lateral_force_highrate_xyz="横向区间L1", loss_axial_force_highrate_xyz="轴向区间L1")
     for key, label in labels.items():
         lines.append(f"  {label:<10} {fmt(report['mean_losses'].get(key))} / {fmt(report['latest_losses'].get(key))}")
@@ -376,10 +379,11 @@ def render_report(report):
             lines.append(f"  zero 对照动作误差：{fmt(reference.get(report['validation_metric']), 6)} rad（仅记录，不参与早停）")
             for key, label, unit in (("force", "力", "N"), ("moment", "力矩", "N·m"), ("torque", "关节力矩", "N·m")):
                 suffix = "nm" if key != "force" else "n"
-                endpoint = reference.get(f"episode_macro_{key}_endpoint_mae_{suffix}")
+                coarse = reference.get(f"episode_macro_{key}_state_mae_{suffix}",
+                                       reference.get(f"episode_macro_{key}_endpoint_mae_{suffix}"))
                 interval = reference.get(f"episode_macro_{key}_mae_{suffix}")
-                if endpoint is not None or interval is not None:
-                    lines.append(f"  zero 对照{label}：端点 {fmt(endpoint, 6)}；区间 {fmt(interval, 6)} {unit}")
+                if coarse is not None or interval is not None:
+                    lines.append(f"  zero 对照{label}：粗目标 {fmt(coarse, 6)}；区间 {fmt(interval, 6)} {unit}")
     best = report["best_validation"] or {}
     lines.append(f"最优验证：{fmt(best.get('value'), 6)} rad @ step {best.get('step', '—')}   "
                  f"下次验证：{report['next_validation_step'] or '—'}")
@@ -423,7 +427,9 @@ def render_report(report):
     if report.get("force_representation") == "end_effector_wrench6":
         lines.append("力表示：传感器 Fx/Fy/Fz/Tx/Ty/Tz；训练L1为无量纲；物理误差分别为N和N·m")
         val = report.get("validation", {})
-        for label, prefix in (("区间", ""), ("端点", "_endpoint")):
+        coarse_prefix = "_state" if "episode_macro_force_state_mae_n" in val or "force_state_mae_n" in val else "_endpoint"
+        coarse_label = "状态均值" if coarse_prefix == "_state" else "端点"
+        for label, prefix in (("区间", ""), (coarse_label, coarse_prefix)):
             f = val.get(f"episode_macro_force{prefix}_mae_n", val.get(f"force{prefix}_mae_n"))
             m = val.get(f"episode_macro_moment{prefix}_mae_nm", val.get(f"moment{prefix}_mae_nm"))
             lines.append(f"  验证{label}：力 {fmt(f, 5)} N；力矩 {fmt(m, 5)} N·m")
@@ -431,6 +437,10 @@ def render_report(report):
             axial = val.get(f"episode_macro_axial_force{prefix}_mae_n")
             if lateral is not None:
                 lines.append(f"    横向 {fmt(lateral, 5)} N；轴向 {fmt(axial, 5)} N（分支诊断，不参与早停）")
+        f_diff = val.get("episode_macro_force_diff_mae_n", val.get("force_diff_mae_n"))
+        m_diff = val.get("episode_macro_moment_diff_mae_nm", val.get("moment_diff_mae_nm"))
+        if f_diff is not None:
+            lines.append(f"  验证时序微分：力 {fmt(f_diff, 5)} N；力矩 {fmt(m_diff, 5)} N·m")
     for name, info in report["checkpoints"].items():
         lines.append(f"{name}：" + (f"{info['bytes'] / 1024**3:.2f} GiB；{duration(info['age_s'])}前更新" if info["exists"] else "尚未生成"))
     for gpu in report["gpus"]:

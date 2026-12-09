@@ -105,6 +105,8 @@ class RealRobotHighRateDataset(Dataset):
         force_trace["prediction_duration_s"] = force_count * self.data_config.future_force_period_ns / 1e9
         force_trace["interval_ns"] = self.data_config.future_force_period_ns
         force_trace["nominal_samples_per_interval"] = self.data_config.samples_per_future_force_interval
+        if self.data_config.future_force_target_mode is not None:
+            force_trace["target_mode"] = self.data_config.future_force_target_mode
         force_trace["valid_endpoint_count"] = int((force_indices[:, -1] >= 0).sum())
         force_trace["endpoint_padding_mask"] = (force_indices[:, -1] < 0).tolist()
         force_trace["first_interval"] = [
@@ -178,8 +180,16 @@ class RealRobotHighRateDataset(Dataset):
             return normalized.masked_fill(torch.from_numpy(mask).unsqueeze(-1), 0)
 
         future_tensor = normalize_force(future.values, future.sample_padding_mask)
-        endpoint_slot = self.data_config.samples_per_future_force_interval - 1
-        endpoint_mask = future.sample_padding_mask[:, endpoint_slot].copy()
+        if self.data_config.resolved_future_force_target_mode == "interval_mean":
+            valid_mask = (~future.sample_padding_mask).astype(np.float32)
+            counts = np.maximum(valid_mask.sum(axis=1, keepdims=True), 1.0)
+            target_tensor = (future_tensor * torch.from_numpy(valid_mask).unsqueeze(-1)).sum(dim=1) / torch.from_numpy(counts)
+            target_mask = future.interval_padding_mask.copy()
+            target_tensor.masked_fill_(torch.from_numpy(target_mask).unsqueeze(-1), 0.0)
+        else:
+            endpoint_slot = self.data_config.samples_per_future_force_interval - 1
+            target_tensor = future_tensor[:, endpoint_slot].clone()
+            target_mask = future.sample_padding_mask[:, endpoint_slot].copy()
         return ACTAlignedHighRateSample(
             images=preprocess_images(episode.images_at(anchor), self.model_config),
             qpos=self.normalization.normalize_qpos(torch.from_numpy(episode.qpos[state_index].astype(np.float32))),
@@ -192,7 +202,7 @@ class RealRobotHighRateDataset(Dataset):
             future_force_relative_time=torch.from_numpy(future.relative_times),
             future_force_sample_padding_mask=torch.from_numpy(future.sample_padding_mask),
             future_force_interval_padding_mask=torch.from_numpy(future.interval_padding_mask),
-            future_force_target=future_tensor[:, endpoint_slot].clone(),
-            future_force_target_padding_mask=torch.from_numpy(endpoint_mask),
+            future_force_target=target_tensor,
+            future_force_target_padding_mask=torch.from_numpy(target_mask),
             episode_id=record.episode_id, timestep=timestep,
             online_raw_valid_count=history.valid_sample_count)

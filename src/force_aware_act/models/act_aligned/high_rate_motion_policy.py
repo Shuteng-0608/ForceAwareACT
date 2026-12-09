@@ -11,6 +11,8 @@ from force_aware_act.models.act_aligned.config import (
     ACT_ALIGNED_HIGH_RATE_MOTION_ARCHITECTURE_VERSION,
     ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
     ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION,
+    ACT_ALIGNED_ROLE_MOTION_V3_ARCHITECTURE_VERSION,
+    ROLE_FORCE_V2_OR_V3_ARCHITECTURE_VERSIONS,
     ACTAlignedHighRateConfig,
 )
 from force_aware_act.models.act_aligned.contracts import (
@@ -25,6 +27,7 @@ from force_aware_act.models.act_aligned.role_force import (
     RoleForceEncoderV2,
     RoleForceHeads,
     RoleForceHeadsV2,
+    RoleForceHeadsV3,
 )
 from force_aware_act.models.act_aligned.high_rate_force import (
     ACTAlignedHighRateForceEncoder,
@@ -57,6 +60,7 @@ class ACTAlignedHighRateMotionCVAEPolicy(ACTAlignedMotionCVAEControlPolicy):
             ACT_ALIGNED_HIGH_RATE_MOTION_ARCHITECTURE_VERSION,
             ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
             ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION,
+            ACT_ALIGNED_ROLE_MOTION_V3_ARCHITECTURE_VERSION,
         }:
             raise ValueError(
                 "ACTAlignedHighRateMotionCVAEPolicy requires the native-rate "
@@ -65,7 +69,8 @@ class ACTAlignedHighRateMotionCVAEPolicy(ACTAlignedMotionCVAEControlPolicy):
         self._initialize_common_modules(config)
         role_v1 = config.architecture_version == ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION
         role_v2 = config.architecture_version == ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION
-        if role_v2:
+        role_v3 = config.architecture_version == ACT_ALIGNED_ROLE_MOTION_V3_ARCHITECTURE_VERSION
+        if role_v2 or role_v3:
             self.policy_special_token_names = ROLE_V2_MOTION_POLICY_SPECIAL_TOKEN_NAMES
             self.policy_special_position = TokenTypeEmbedding(
                 len(ROLE_V2_MOTION_POLICY_SPECIAL_TOKEN_NAMES),
@@ -75,7 +80,7 @@ class ACTAlignedHighRateMotionCVAEPolicy(ACTAlignedMotionCVAEControlPolicy):
             self.online_force_encoder = ACTAlignedRoleOnlineForceIntervalEncoder(config)
             self.force_vision_fusion = ACTAlignedRoleForceVisionFusion(config)
             self.role_gate = RoleAdaptiveGate(config)
-            self.force_head = RoleForceHeadsV2(config)
+            self.force_head = RoleForceHeadsV3(config) if role_v3 else RoleForceHeadsV2(config)
         elif role_v1:
             self.high_rate_force_encoder = RoleForceEncoder(config)
             self.online_force_encoder = ACTAlignedOnlineForceIntervalEncoder(config)
@@ -91,6 +96,10 @@ class ACTAlignedHighRateMotionCVAEPolicy(ACTAlignedMotionCVAEControlPolicy):
     @property
     def _is_role_v2(self) -> bool:
         return self.config.architecture_version == ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION
+
+    @property
+    def _uses_role_online_v2(self) -> bool:
+        return self.config.architecture_version in ROLE_FORCE_V2_OR_V3_ARCHITECTURE_VERSIONS
 
     def forward(
         self,
@@ -203,7 +212,7 @@ class ACTAlignedHighRateMotionCVAEPolicy(ACTAlignedMotionCVAEControlPolicy):
             )
         visual_tokens, visual_position = self.vision_backbone(images)
         qpos_token = self.qpos_adapter(qpos)
-        if self._is_role_v2:
+        if self._uses_role_online_v2:
             role_interval_tokens = self.high_rate_force_encoder(
                 force_intervals,
                 relative_time,
@@ -273,6 +282,7 @@ class ACTAlignedHighRateMotionCVAEPolicy(ACTAlignedMotionCVAEControlPolicy):
         if self.config.architecture_version in {
             ACT_ALIGNED_ROLE_MOTION_ARCHITECTURE_VERSION,
             ACT_ALIGNED_ROLE_MOTION_V2_ARCHITECTURE_VERSION,
+            ACT_ALIGNED_ROLE_MOTION_V3_ARCHITECTURE_VERSION,
         }:
             return self.force_head(force_hidden)
         return super()._predict_force(force_hidden)
@@ -333,7 +343,7 @@ class ACTAlignedHighRateMotionCVAEPolicy(ACTAlignedMotionCVAEControlPolicy):
         *,
         return_intermediate_decoder: bool,
     ) -> Dict[str, torch.Tensor]:
-        if self._is_role_v2:
+        if self._uses_role_online_v2:
             policy_tokens, policy_position = self._assemble_role_v2_policy_input(
                 motion_latent=motion_latent,
                 online=online,

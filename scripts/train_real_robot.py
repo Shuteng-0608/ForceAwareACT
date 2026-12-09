@@ -23,8 +23,11 @@ from force_aware_act.models.act_aligned.config import (
     canonical_model_config,
     ROLE_FORCE_V1_ARCHITECTURE_VERSIONS,
     ROLE_FORCE_V2_ARCHITECTURE_VERSIONS,
+    ROLE_FORCE_V3_ARCHITECTURE_VERSIONS,
 )
-from force_aware_act.real_robot.config import FORCE_NORMALIZATION_MODES, RealRobotDataConfig
+from force_aware_act.real_robot.config import (
+    FORCE_NORMALIZATION_MODES, FUTURE_FORCE_TARGET_MODES, RealRobotDataConfig,
+)
 from force_aware_act.real_robot.data import RealRobotHighRateDataset
 from force_aware_act.real_robot.anchor_manifest import (
     anchor_manifest_contract, restrict_dataset_anchors,
@@ -171,15 +174,20 @@ def parser():
                              "before normalization, for history and force targets. Overrides data config.")
     result.add_argument("--force-representation", choices=("joint_torque7", "flange_force3", "end_effector_wrench6", "end_effector_force3"),
                         help="Select joint torque, derived flange force3, or raw_v3 sensor wrench6/force3")
-    result.add_argument("--force-architecture", choices=("joint", "roles", "roles_v2"),
+    result.add_argument("--force-architecture", choices=("joint", "roles", "roles_v2", "roles_v3"),
                         help="roles: v1 lateral/axial/moment branches; roles_v2: full role-preserving "
                              "Stage2 + 3-query visual cross-attention + role gating + role-balanced loss; "
-                             "default: saved or joint")
+                             "roles_v3: roles_v2 + interval_mean coarse state + zero-mean residual & temporal diff "
+                             "+ role-preserving sequence Contact Posterior; default: saved or joint")
     result.add_argument("--force-normalization-mode", choices=FORCE_NORMALIZATION_MODES,
                         help="Override wrench6 normalization mode (per_axis_zscore or role_zero_preserving_isotropic)")
+    result.add_argument("--future-force-target-mode", choices=FUTURE_FORCE_TARGET_MODES,
+                        help="Override coarse force target: endpoint (legacy/v1/v2) or interval_mean (default for roles_v3)")
     result.add_argument("--force-role-loss-weights", type=float, nargs=3,
                         metavar=("LATERAL", "AXIAL", "MOMENT"),
-                        help="Explicit (lateral, axial, moment) force loss weights; roles_v2 defaults to 1/3 each")
+                        help="Explicit (lateral, axial, moment) force loss weights; roles_v2/v3 default to 1/3 each")
+    result.add_argument("--force-process-diff-weight", type=float,
+                        help="roles_v3 weight on 1st-order temporal derivative loss inside loss_force_highrate (default 1.0)")
     result.add_argument("--paired-budget", action="store_true")
     result.add_argument("--optimization-config", type=Path)
     result.add_argument("--lr-schedule-config", type=Path,
@@ -285,6 +293,8 @@ def main(argv=None):
         data_config = replace(data_config, force_deadband_thresholds=tuple(args.force_deadband_thresholds))
     if args.force_normalization_mode is not None:
         data_config = replace(data_config, force_normalization_mode=args.force_normalization_mode)
+    if args.future_force_target_mode is not None:
+        data_config = replace(data_config, future_force_target_mode=args.future_force_target_mode)
     if args.model == "act" and data_config.future_force_interval_ms is not None:
         raise ValueError("ACT has no future force prediction intervals")
     if args.model == "act" and data_config.force_representation == "flange_force3":
@@ -307,7 +317,9 @@ def main(argv=None):
     force_architecture = args.force_architecture
     if force_architecture is None:
         saved_version = payload["model_config"]["architecture_version"] if payload else None
-        if saved_version in ROLE_FORCE_V2_ARCHITECTURE_VERSIONS:
+        if saved_version in ROLE_FORCE_V3_ARCHITECTURE_VERSIONS:
+            force_architecture = "roles_v3"
+        elif saved_version in ROLE_FORCE_V2_ARCHITECTURE_VERSIONS:
             force_architecture = "roles_v2"
         elif saved_version in ROLE_FORCE_V1_ARCHITECTURE_VERSIONS:
             force_architecture = "roles"
@@ -317,12 +329,33 @@ def main(argv=None):
         saved_norm_mode = payload["data_config"].get("force_normalization_mode")
         if saved_norm_mode is not None:
             data_config = replace(data_config, force_normalization_mode=saved_norm_mode)
+    if payload and args.future_force_target_mode is None and data_config.future_force_target_mode is None:
+        saved_target_mode = payload["data_config"].get("future_force_target_mode")
+        if saved_target_mode is not None:
+            data_config = replace(data_config, future_force_target_mode=saved_target_mode)
+    if force_architecture == "roles_v3":
+        if data_config.future_force_target_mode is None:
+            data_config = replace(data_config, future_force_target_mode="interval_mean")
+        elif data_config.future_force_target_mode != "interval_mean":
+            raise ValueError("roles_v3 requires future_force_target_mode='interval_mean'")
+    elif data_config.resolved_future_force_target_mode == "interval_mean":
+        raise ValueError("future_force_target_mode='interval_mean' requires --force-architecture roles_v3")
+    if args.force_process_diff_weight is not None and force_architecture != "roles_v3":
+        raise ValueError("--force-process-diff-weight requires --force-architecture roles_v3")
     contact_mode = resolve_contact_latent_mode(
         args.model, args.contact_latent_mode, payload["run_config"] if payload else None,
         resume=payload is not None)
     metric_mode = resolve_metric_mode(args.early_stop_metrics, payload["run_config"] if payload else None)
-    objectives = (validation_objectives(args.model, data_config.force_representation, args.selection_metric)
-                  if metric_mode == "multi" else None)
+    objectives = (
+        validation_objectives(
+            args.model,
+            data_config.force_representation,
+            args.selection_metric,
+            force_target_mode=data_config.resolved_future_force_target_mode,
+        )
+        if metric_mode == "multi"
+        else None
+    )
     if objectives and args.mode == "smoke":
         raise ValueError("multi-metric selection requires held-out validation; use test or train mode")
     joint_flag_overrides = {
@@ -371,8 +404,12 @@ def main(argv=None):
                       else payload["training_config"] if payload else {})
     if args.force_role_loss_weights is not None:
         opt_values["force_role_loss_weights"] = tuple(args.force_role_loss_weights)
-    elif force_architecture == "roles_v2" and "force_role_loss_weights" not in opt_values:
+    elif force_architecture in {"roles_v2", "roles_v3"} and "force_role_loss_weights" not in opt_values:
         opt_values["force_role_loss_weights"] = DEFAULT_EQUAL_ROLE_LOSS_WEIGHTS
+    if args.force_process_diff_weight is not None:
+        opt_values["force_process_diff_weight"] = float(args.force_process_diff_weight)
+    elif force_architecture == "roles_v3" and "force_process_diff_weight" not in opt_values:
+        opt_values["force_process_diff_weight"] = 1.0
     settings = RealRobotOptimizationConfig(**opt_values)
     steps_per_epoch = (len(train_records) + args.batch_size - 1) // args.batch_size
     kl_schedule = (resolve_kl_schedule(args.posterior_kl_schedule, args.posterior_kl_warmup_epochs,
@@ -474,12 +511,18 @@ def main(argv=None):
             "force_nominal_samples": config.force_prediction_len * data_config.samples_per_future_force_interval,
             "force_action_stride": config.force_action_stride,
             "force_decoder_action_indices": list(range(0, config.force_action_steps, config.force_action_stride)),
-            "contact_posterior": ("full_action_plus_full_force" if config.force_action_steps == config.chunk_len
-                                  else "full_action_plus_force_prefix") if args.model == "contact" else "not_used",
+            "contact_posterior": (
+                ("role_preserving_sequence_interaction_v3" if force_architecture == "roles_v3"
+                 else ("full_action_plus_full_force" if config.force_action_steps == config.chunk_len
+                       else "full_action_plus_force_prefix"))
+                if args.model == "contact" else "not_used"
+            ),
             "force_pooling": ["mean", "max", "last"],
             "force_source_upper_bound": ("anchor_plus_force_horizon" if config.bounds_force_source_timestamps
                                          else "legacy_matching_tolerance"),
         }
+        if data_config.future_force_target_mode is not None:
+            metadata["prediction_horizons"]["future_force_target_mode"] = data_config.future_force_target_mode
     validate_output_identity(args.output_dir, metadata, payload["global_step"] if payload else 0)
     device = torch.device(args.device)
     model = build_model(args.model, asdict(config), initialize_pretrained=payload is None).to(device)
