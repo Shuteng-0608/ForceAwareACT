@@ -1,0 +1,273 @@
+{
+  "version": "real_robot_recording_split_v1",
+  "seed": 0,
+  "train_episode_ids": [
+    "Tianji_Marvin_M6CCS_261103_150941_0_x16y06",
+    "Tianji_Marvin_M6CCS_261103_151500_0_x16y06",
+    "Tianji_Marvin_M6CCS_261103_152031_0_x16y07",
+    "Tianji_Marvin_M6CCS_261103_152204_0_x16y07",
+    "Tianji_Marvin_M6CCS_261103_152829_0_x16y08",
+    "Tianji_Marvin_M6CCS_261103_152951_0_x16y08",
+    "Tianji_Marvin_M6CCS_261103_154808_0_x16y10",
+    "Tianji_Marvin_M6CCS_261103_154936_0_x16y10",
+    "Tianji_Marvin_M6CCS_261103_155434_0_x15y10",
+    "Tianji_Marvin_M6CCS_261103_155557_0_x15y10",
+    "Tianji_Marvin_M6CCS_261103_160018_0_x15y09",
+    "Tianji_Marvin_M6CCS_261103_160154_0_x15y09",
+    "Tianji_Marvin_M6CCS_261103_160534_0_x15y08",
+    "Tianji_Marvin_M6CCS_261103_160728_0_x15y08",
+    "Tianji_Marvin_M6CCS_261103_161031_0_x15y07",
+    "Tianji_Marvin_M6CCS_261103_161151_0_x15y07",
+    "Tianji_Marvin_M6CCS_261103_162103_0_x14y06",
+    "Tianji_Marvin_M6CCS_261103_162220_0_x14y06",
+    "Tianji_Marvin_M6CCS_261103_162517_0_x14y07",
+    "Tianji_Marvin_M6CCS_261103_162654_0_x14y07",
+    "Tianji_Marvin_M6CCS_261103_163804_0_x14y09",
+    "Tianji_Marvin_M6CCS_261103_164030_0_x14y09",
+    "Tianji_Marvin_M6CCS_261104_142039_0_x14y10",
+    "Tianji_Marvin_M6CCS_261104_142214_0_x14y10",
+    "Tianji_Marvin_M6CCS_261104_143046_0_x13y09",
+    "Tianji_Marvin_M6CCS_261104_143203_0_x13y09",
+    "Tianji_Marvin_M6CCS_261104_143423_0_x13y08",
+    "Tianji_Marvin_M6CCS_261104_143550_0_x13y08",
+    "Tianji_Marvin_M6CCS_261104_143820_0_x13y07",
+    "Tianji_Marvin_M6CCS_261104_143945_0_x13y07",
+    "Tianji_Marvin_M6CCS_261104_144233_0_x13y06",
+    "Tianji_Marvin_M6CCS_261104_144334_0_x13y06",
+    "Tianji_Marvin_M6CCS_261104_144557_0_x12y06",
+    "Tianji_Marvin_M6CCS_261104_144729_0_x12y06",
+    "Tianji_Marvin_M6CCS_261104_145426_0_x12y08",
+    "Tianji_Marvin_M6CCS_261104_145711_0_x12y08",
+    "Tianji_Marvin_M6CCS_261104_145930_0_x12y09",
+    "Tianji_Marvin_M6CCS_261104_150101_0_x12y09",
+    "Tianji_Marvin_M6CCS_261104_150432_0_x12y10",
+    "Tianji_Marvin_M6CCS_261104_150603_0_x12y10"
+  ],
+  "validation_episode_ids": [
+    "Tianji_Marvin_M6CCS_261103_153240_0_x16y09",
+    "Tianji_Marvin_M6CCS_261103_153422_0_x16y09",
+    "Tianji_Marvin_M6CCS_261103_161508_0_x15y06",
+    "Tianji_Marvin_M6CCS_261103_161630_0_x15y06",
+    "Tianji_Marvin_M6CCS_261103_163109_0_x14y08",
+    "Tianji_Marvin_M6CCS_261103_163231_0_x14y08",
+    "Tianji_Marvin_M6CCS_261104_142636_0_x13y10",
+    "Tianji_Marvin_M6CCS_261104_142814_0_x13y10",
+    "Tianji_Marvin_M6CCS_261104_145024_0_x12y07",
+    "Tianji_Marvin_M6CCS_261104_145207_0_x12y07"
+  ],
+  "test_episode_ids": [],
+  "source_groups": {
+    "Tianji_Marvin_M6CCS_261103_150941_0_x16y06": "42480d84d990e2f37866bcd4431f510b4c027a75b6a399e62161948093b2df7d",
+    "Tianji_Marvin_M6CCS_261103_151500_0_x16y06": "9fe9ed43d708069d54e17c9643c4b4eb47e65cccedad92e39fc2b2b18581559b",
+    "Tianji_Marvin_M6CCS_261103_152031_0_x16y07": "78741dc409db4ef091e7c7d3623f8e14f905b92069b489e188fff2cf0841cb13",
+    "Tianji_Marvin_M6CCS_261103_152204_0_x16y07": "00051a07960b442f7477538eefa0f64dab264a300e3d02665e1d8e065934efc5",
+    "Tianji_Marvin_M6CCS_261103_152829_0_x16y08": "e81d828f0a629253bde88143a7aafc38bed2214d7046d3069d3b5f90216e1f1f",
+    "Tianji_Marvin_M6CCS_261103_152951_0_x16y08": "2660a85dee222f561b82b7581fc9cb34034137554bd251da0fe4f59485463f6a",
+    "Tianji_Marvin_M6CCS_261103_153240_0_x16y09": "32a0d0ada3326c920e4e7185758b3dffceeaee1996392b3fe8ce3f5dcfcc4d80",
+    "Tianji_Marvin_M6CCS_261103_153422_0_x16y09": "de5a278e9d56dc997c00b643b9322191dc6ee351fa8bfd05e7ac27239ae3e7bc",
+    "Tianji_Marvin_M6CCS_261103_154808_0_x16y10": "fdb30cb547ae06c5dbb54056ca5ab26270ba60c7a4a9864acb5b7b5bbbb2f2c1",
+    "Tianji_Marvin_M6CCS_261103_154936_0_x16y10": "90423d7376751f6e4c6b1c1efbac93496880089dd166e622a5849d3faba9a168",
+    "Tianji_Marvin_M6CCS_261103_155434_0_x15y10": "28f17d7603098f0beb1cfd7e47b64575298eb3e3d4202601ed38d05c9be10e67",
+    "Tianji_Marvin_M6CCS_261103_155557_0_x15y10": "4b8b1476e5cd3663f0c7d88b8ad89c0604879f353c79a94dd626a90fd34b335a",
+    "Tianji_Marvin_M6CCS_261103_160018_0_x15y09": "1f5f8626262e1ae711b4c597a6db46691869379fd08a4ac4d5d51057ec6d6b33",
+    "Tianji_Marvin_M6CCS_261103_160154_0_x15y09": "83b3279d6cd96d7632e22a6e98a947cd5b0e64b1cfa0bd927b3cc6eba9874e76",
+    "Tianji_Marvin_M6CCS_261103_160534_0_x15y08": "5daa523d716d51a52148a4d7830257799903a8091b73929d5e38c4fedf0da309",
+    "Tianji_Marvin_M6CCS_261103_160728_0_x15y08": "c42d2f1fd6a8751b0843c3dd5972149dd9f7c1d73a3a9785dee379ea9bce476f",
+    "Tianji_Marvin_M6CCS_261103_161031_0_x15y07": "01767d91588aabeda758eceb0cf16bf55f909771538ce42c883c5a0dc94b59a6",
+    "Tianji_Marvin_M6CCS_261103_161151_0_x15y07": "ef69c448a9e48a3ae00b425adcbf1dff13dec1f2a5ce34d97eea754c9d44f7cf",
+    "Tianji_Marvin_M6CCS_261103_161508_0_x15y06": "f50dc1e8dc66fc71f3ce21dc6fd1cd3976d5a24ba5c6eec20d4345d925ec3ff0",
+    "Tianji_Marvin_M6CCS_261103_161630_0_x15y06": "688c272808cc0180d0927a3359ad349649dce2004881924a0c0caff8848ee014",
+    "Tianji_Marvin_M6CCS_261103_162103_0_x14y06": "521a065cf723be26d50a93a3dede6f540fd5d1170943e6ef3d093e9beaabc6dc",
+    "Tianji_Marvin_M6CCS_261103_162220_0_x14y06": "cb6facce6bfe755df17ee26be592f47244308b79909f12192b819bd7ed496de2",
+    "Tianji_Marvin_M6CCS_261103_162517_0_x14y07": "eca3bb33a464f63181feaa017ebfeb489330bdba922ef12409d4b1b627f6262d",
+    "Tianji_Marvin_M6CCS_261103_162654_0_x14y07": "f68aecabe904f2489ddbb7145fb8aebcfba3ad4b523f6bb859df4985818aded3",
+    "Tianji_Marvin_M6CCS_261103_163109_0_x14y08": "4ac7e1d854bf800a72713a330a2d3cededc7fdcaa495909626157234c80fbd0c",
+    "Tianji_Marvin_M6CCS_261103_163231_0_x14y08": "739c953c8187ff78adf71c3966463fe183934907622f429868ecd6dc84101f91",
+    "Tianji_Marvin_M6CCS_261103_163804_0_x14y09": "d67ba575b3c842358ac89dd1f0ea7b5fcc198d39c7af50dee522867b61a2e366",
+    "Tianji_Marvin_M6CCS_261103_164030_0_x14y09": "1fa843cefb9d638dcd48c005a820c7e2a8b44619bc83a4a010281ac5190e17aa",
+    "Tianji_Marvin_M6CCS_261104_142039_0_x14y10": "ea37c2f3b22d35a7abd6e810a569c8151d60183ed961f0dc9afd8fbd00d2bf6f",
+    "Tianji_Marvin_M6CCS_261104_142214_0_x14y10": "b544abb5e0d919813f0266b71fcfaa24ca81abf3fad3c37f02dd3cdec324955a",
+    "Tianji_Marvin_M6CCS_261104_142636_0_x13y10": "788c204b5ea1236750d717f7ba99171b5b2ca4a83fa87f92bc8df3380d501389",
+    "Tianji_Marvin_M6CCS_261104_142814_0_x13y10": "b8c043ac2de7c520d2f7f6b70a010018d6a5356c70d14d58f979ee6a11506c83",
+    "Tianji_Marvin_M6CCS_261104_143046_0_x13y09": "ee4fc23a4bce17a05af4f0bc09b6d342e5a716eea1ee1e5e8d27efbd8b6d8256",
+    "Tianji_Marvin_M6CCS_261104_143203_0_x13y09": "90e33c90571b4d2bd2c30cde8b9e805f024fd57de6fc4973e499d854a46a212f",
+    "Tianji_Marvin_M6CCS_261104_143423_0_x13y08": "231c233f17c1dee5cc32ed8bc090516985ce2df2984ba9602e4d21622730256e",
+    "Tianji_Marvin_M6CCS_261104_143550_0_x13y08": "8a58fb95df4fe6c0513414d385405d917d3367d0780aa6f8f68ddbf913da710a",
+    "Tianji_Marvin_M6CCS_261104_143820_0_x13y07": "a5f99cbf34332b7a9e996e28a81d02f58288d702cbefa15174e057e3c0573ed2",
+    "Tianji_Marvin_M6CCS_261104_143945_0_x13y07": "e2b1b90a8855feae1cbf1311f273d7fe28db397c233fb833d3591ef91c1a1650",
+    "Tianji_Marvin_M6CCS_261104_144233_0_x13y06": "2ecadb421714add41d75df5bb18116465711f2b3067c4fa97eb8d88447891c91",
+    "Tianji_Marvin_M6CCS_261104_144334_0_x13y06": "c085c6c0d0969dae9afbdb38d41b5813481d2843ac60777ceb7f4b66e6ed0626",
+    "Tianji_Marvin_M6CCS_261104_144557_0_x12y06": "c34582c7ade99263dc86b67faed6df53e9d8ab88b34bfdddf7b4cc52d529a743",
+    "Tianji_Marvin_M6CCS_261104_144729_0_x12y06": "45e7b4edc545dfcfe10678ba17fce37f59b49babd9eee6ffaa2f811ebd64e752",
+    "Tianji_Marvin_M6CCS_261104_145024_0_x12y07": "c5e119ea9ab1dbf4d11e5c3db65d67884dbe1b085e0c88db54e5ca78ab40c054",
+    "Tianji_Marvin_M6CCS_261104_145207_0_x12y07": "03c5e65c68b8b58c46728b09188fa709fc403214b043a73645e7f5d7ae619fbd",
+    "Tianji_Marvin_M6CCS_261104_145426_0_x12y08": "9aadb6dcbd98183e1f4ad1e79f7230306a80558131e84d73f9e95efff5384153",
+    "Tianji_Marvin_M6CCS_261104_145711_0_x12y08": "b2ca56c2104bd0eea4248d1d88b3d0ff2db1f4f339f2d0828744d2ec4743a87e",
+    "Tianji_Marvin_M6CCS_261104_145930_0_x12y09": "9509d998ab9dc28f62a83d929ea2e609cd1d55f512333ef3075ce30588bc60a2",
+    "Tianji_Marvin_M6CCS_261104_150101_0_x12y09": "ad02e43be2fef345c4265d3279c99d54ef8e6d43cde58ff296a3293d3957ece4",
+    "Tianji_Marvin_M6CCS_261104_150432_0_x12y10": "4338ac1a602bccd57e8074c4537dc69a9ceb755f77f44a6e504c52b624972401",
+    "Tianji_Marvin_M6CCS_261104_150603_0_x12y10": "37a7599e07a0b827d166afa6801286eb87b0c0e2f3720fa77fbde5452715da3c"
+  },
+  "condition_groups": {
+    "Tianji_Marvin_M6CCS_261103_150941_0_x16y06": "x16y06",
+    "Tianji_Marvin_M6CCS_261103_151500_0_x16y06": "x16y06",
+    "Tianji_Marvin_M6CCS_261103_152031_0_x16y07": "x16y07",
+    "Tianji_Marvin_M6CCS_261103_152204_0_x16y07": "x16y07",
+    "Tianji_Marvin_M6CCS_261103_152829_0_x16y08": "x16y08",
+    "Tianji_Marvin_M6CCS_261103_152951_0_x16y08": "x16y08",
+    "Tianji_Marvin_M6CCS_261103_153240_0_x16y09": "x16y09",
+    "Tianji_Marvin_M6CCS_261103_153422_0_x16y09": "x16y09",
+    "Tianji_Marvin_M6CCS_261103_154808_0_x16y10": "x16y10",
+    "Tianji_Marvin_M6CCS_261103_154936_0_x16y10": "x16y10",
+    "Tianji_Marvin_M6CCS_261103_155434_0_x15y10": "x15y10",
+    "Tianji_Marvin_M6CCS_261103_155557_0_x15y10": "x15y10",
+    "Tianji_Marvin_M6CCS_261103_160018_0_x15y09": "x15y09",
+    "Tianji_Marvin_M6CCS_261103_160154_0_x15y09": "x15y09",
+    "Tianji_Marvin_M6CCS_261103_160534_0_x15y08": "x15y08",
+    "Tianji_Marvin_M6CCS_261103_160728_0_x15y08": "x15y08",
+    "Tianji_Marvin_M6CCS_261103_161031_0_x15y07": "x15y07",
+    "Tianji_Marvin_M6CCS_261103_161151_0_x15y07": "x15y07",
+    "Tianji_Marvin_M6CCS_261103_161508_0_x15y06": "x15y06",
+    "Tianji_Marvin_M6CCS_261103_161630_0_x15y06": "x15y06",
+    "Tianji_Marvin_M6CCS_261103_162103_0_x14y06": "x14y06",
+    "Tianji_Marvin_M6CCS_261103_162220_0_x14y06": "x14y06",
+    "Tianji_Marvin_M6CCS_261103_162517_0_x14y07": "x14y07",
+    "Tianji_Marvin_M6CCS_261103_162654_0_x14y07": "x14y07",
+    "Tianji_Marvin_M6CCS_261103_163109_0_x14y08": "x14y08",
+    "Tianji_Marvin_M6CCS_261103_163231_0_x14y08": "x14y08",
+    "Tianji_Marvin_M6CCS_261103_163804_0_x14y09": "x14y09",
+    "Tianji_Marvin_M6CCS_261103_164030_0_x14y09": "x14y09",
+    "Tianji_Marvin_M6CCS_261104_142039_0_x14y10": "x14y10",
+    "Tianji_Marvin_M6CCS_261104_142214_0_x14y10": "x14y10",
+    "Tianji_Marvin_M6CCS_261104_142636_0_x13y10": "x13y10",
+    "Tianji_Marvin_M6CCS_261104_142814_0_x13y10": "x13y10",
+    "Tianji_Marvin_M6CCS_261104_143046_0_x13y09": "x13y09",
+    "Tianji_Marvin_M6CCS_261104_143203_0_x13y09": "x13y09",
+    "Tianji_Marvin_M6CCS_261104_143423_0_x13y08": "x13y08",
+    "Tianji_Marvin_M6CCS_261104_143550_0_x13y08": "x13y08",
+    "Tianji_Marvin_M6CCS_261104_143820_0_x13y07": "x13y07",
+    "Tianji_Marvin_M6CCS_261104_143945_0_x13y07": "x13y07",
+    "Tianji_Marvin_M6CCS_261104_144233_0_x13y06": "x13y06",
+    "Tianji_Marvin_M6CCS_261104_144334_0_x13y06": "x13y06",
+    "Tianji_Marvin_M6CCS_261104_144557_0_x12y06": "x12y06",
+    "Tianji_Marvin_M6CCS_261104_144729_0_x12y06": "x12y06",
+    "Tianji_Marvin_M6CCS_261104_145024_0_x12y07": "x12y07",
+    "Tianji_Marvin_M6CCS_261104_145207_0_x12y07": "x12y07",
+    "Tianji_Marvin_M6CCS_261104_145426_0_x12y08": "x12y08",
+    "Tianji_Marvin_M6CCS_261104_145711_0_x12y08": "x12y08",
+    "Tianji_Marvin_M6CCS_261104_145930_0_x12y09": "x12y09",
+    "Tianji_Marvin_M6CCS_261104_150101_0_x12y09": "x12y09",
+    "Tianji_Marvin_M6CCS_261104_150432_0_x12y10": "x12y10",
+    "Tianji_Marvin_M6CCS_261104_150603_0_x12y10": "x12y10"
+  },
+  "held_out_points": [
+    "x12y07",
+    "x13y10",
+    "x14y08",
+    "x15y06",
+    "x16y09"
+  ],
+  "allocation_by_point": {
+    "x12y06": {
+      "train": 2,
+      "validation": 0
+    },
+    "x12y07": {
+      "train": 0,
+      "validation": 2
+    },
+    "x12y08": {
+      "train": 2,
+      "validation": 0
+    },
+    "x12y09": {
+      "train": 2,
+      "validation": 0
+    },
+    "x12y10": {
+      "train": 2,
+      "validation": 0
+    },
+    "x13y06": {
+      "train": 2,
+      "validation": 0
+    },
+    "x13y07": {
+      "train": 2,
+      "validation": 0
+    },
+    "x13y08": {
+      "train": 2,
+      "validation": 0
+    },
+    "x13y09": {
+      "train": 2,
+      "validation": 0
+    },
+    "x13y10": {
+      "train": 0,
+      "validation": 2
+    },
+    "x14y06": {
+      "train": 2,
+      "validation": 0
+    },
+    "x14y07": {
+      "train": 2,
+      "validation": 0
+    },
+    "x14y08": {
+      "train": 0,
+      "validation": 2
+    },
+    "x14y09": {
+      "train": 2,
+      "validation": 0
+    },
+    "x14y10": {
+      "train": 2,
+      "validation": 0
+    },
+    "x15y06": {
+      "train": 0,
+      "validation": 2
+    },
+    "x15y07": {
+      "train": 2,
+      "validation": 0
+    },
+    "x15y08": {
+      "train": 2,
+      "validation": 0
+    },
+    "x15y09": {
+      "train": 2,
+      "validation": 0
+    },
+    "x15y10": {
+      "train": 2,
+      "validation": 0
+    },
+    "x16y06": {
+      "train": 2,
+      "validation": 0
+    },
+    "x16y07": {
+      "train": 2,
+      "validation": 0
+    },
+    "x16y08": {
+      "train": 2,
+      "validation": 0
+    },
+    "x16y09": {
+      "train": 0,
+      "validation": 2
+    },
+    "x16y10": {
+      "train": 2,
+      "validation": 0
+    }
+  },
+  "policy": "episode-level 40/10 unseen-point split (Scheme A): 5 complete unseen points (10 episodes) held out in a 4-fold rotationally symmetric Latin-square layout (1 per x-row x12..x16, 1 per y-col y06..y10, exact center x14y08 + 4 non-corner edge points, min pairwise grid distance sqrt(5), 0 corners held out); remaining 20 points (40 episodes) in training; source SHA256 disjoint; no separate test set"
+}

@@ -1,0 +1,8 @@
+{
+  "version": "real_robot_step_warmup_cosine_v1",
+  "total_steps": 100000,
+  "warmup_steps": 2500,
+  "initial_factor": 0.1,
+  "minimum_factor": 0.1,
+  "hold_until_step": 150000
+}
