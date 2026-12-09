@@ -77,12 +77,14 @@ def aggregate_episode_metrics(per_episode):
 
 
 def evaluate_episodes(kind, model, dataset, indices, normalization, device, batch_size, *, detailed=False,
-                      force_evaluation_steps=None, contact_latent_mode="zero"):
+                      force_evaluation_steps=None, contact_latent_mode="zero",
+                      contact_force_threshold_n=None):
     per_episode = {
         episode: evaluate(kind, model, batches_for_indices(dataset, locations, batch_size), normalization, device, detailed=detailed,
                           force_evaluation_steps=force_evaluation_steps,
                           force_representation=dataset.data_config.force_representation,
-                          contact_latent_mode=contact_latent_mode)
+                          contact_latent_mode=contact_latent_mode,
+                          contact_force_threshold_n=contact_force_threshold_n)
         for episode, locations in indices.items()
     }
     return aggregate_episode_metrics(per_episode)

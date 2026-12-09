@@ -316,7 +316,7 @@ def deployment_predictions(kind, model, batch, *, contact_latent_mode="zero"):
 
 @torch.no_grad()
 def evaluate(kind, model, batches, normalization, device, *, detailed=False, force_evaluation_steps=None,
-             force_representation=None, contact_latent_mode="zero"):
+             force_representation=None, contact_latent_mode="zero", contact_force_threshold_n=None):
     """Global valid-scalar deployment errors, never posterior-assisted validation."""
     validate_contact_latent_mode(kind, contact_latent_mode)
     if force_evaluation_steps is not None:
@@ -330,7 +330,8 @@ def evaluate(kind, model, batches, normalization, device, *, detailed=False, for
         return evaluate_sensor_force(kind, model, batches, normalization, device,
                                      force_representation=force_representation,
                                      detailed=detailed, force_evaluation_steps=force_evaluation_steps,
-                                     contact_latent_mode=contact_latent_mode)
+                                     contact_latent_mode=contact_latent_mode,
+                                     contact_force_threshold_n=contact_force_threshold_n)
     previous = model.training
     model.eval()
     force3 = len(normalization.force_std) == 3

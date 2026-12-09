@@ -564,3 +564,88 @@ def test_roles_v2_launchers_default_to_bounded_test_and_forward_flags(tmp_path):
     assert margs[0].endswith("train_x14y08_history50ms.sh")
     assert margs[-4:] == ["--force-architecture", "roles_v2", "--force-normalization-mode", "role_zero_preserving_isotropic"]
     assert "wrench_roles_v2_motion" in margs[margs.index("--output-dir") + 1]
+
+
+def test_roles_v2_end_to_end_joint_selection_and_stage3_audit(tmp_path, capsys):
+    repo = Path(__file__).parents[1]
+    spec = importlib.util.spec_from_file_location("train_cli_v2_js", repo / "scripts/train_real_robot.py")
+    train_cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(train_cli)
+
+    spec_sel = importlib.util.spec_from_file_location("select_cli_v2_js", repo / "scripts/select_contact_checkpoint.py")
+    select_cli = importlib.util.module_from_spec(spec_sel)
+    spec_sel.loader.exec_module(select_cli)
+
+    fixture = fixture_module()
+    root = tmp_path / "data"
+    for name in ("ep_a", "ep_b", "ep_c"):
+        fixture.episode(root, name)
+    cfg_path = tmp_path / "data_config.json"
+    cfg_path.write_text(json.dumps(fixture.config().to_dict()))
+    run_dir = tmp_path / "run_roles_v2_js"
+    report_path = tmp_path / "joint_selection_report.json"
+
+    summary = train_cli.main([
+        "--data-root", str(root),
+        "--data-config", str(cfg_path),
+        "--output-dir", str(run_dir),
+        "--mode", "train",
+        "--model", "contact",
+        "--force-architecture", "roles_v2",
+        "--force-normalization-mode", "role_zero_preserving_isotropic",
+        "--contact-latent-mode", "zero",
+        "--compact",
+        "--no-pretrained",
+        "--device", "cpu",
+        "--threads", "1",
+        "--seed", "0",
+        "--chunk-len", "4",
+        "--force-prediction-steps", "4",
+        "--strict-force-horizon",
+        "--batch-size", "2",
+        "--steps", "2",
+        "--train-sampling-mode", "episodic_uniform",
+        "--validation-interval", "1",
+        "--checkpoint-interval", "1",
+        "--validation-anchor-stride", "5",
+        "--selection-metric", "episode_macro_action_mae_rad",
+        "--early-stop-metrics", "multi",
+        "--early-stop-patience", "0",
+        "--joint-selection",
+        "--joint-selection-min-step", "1",
+        "--joint-selection-max-force-degradation", "0.20",
+        "--joint-selection-max-moment-degradation", "0.20",
+        "--joint-selection-contact-force-threshold-n", "0.5",
+        "--joint-selection-top-k", "2",
+        "--joint-selection-min-step-gap", "1",
+    ])
+    assert summary["completed_steps"] == 2
+    assert (run_dir / "best_contact_joint.pt").is_file()
+    assert (run_dir / "joint_candidates" / "manifest.json").is_file()
+    metrics_rows = [json.loads(line) for line in (run_dir / "metrics.jsonl").read_text().splitlines() if line.strip()]
+    val_row = metrics_rows[-1]["held_out_validation"]
+    for key in ("role_gate_lateral_mean", "role_gate_axial_mean", "role_gate_moment_mean",
+                "action_contact_mae_rad", "action_free_mae_rad"):
+        assert key in val_row
+
+    report = select_cli.main([
+        "--run-dir", str(run_dir),
+        "--data-root", str(root),
+        "--batch-size", "2",
+        "--contact-force-threshold-n", "0.5",
+        "--free-force-threshold-n", "0.4",
+        "--compute-jacobian",
+        "--jacobian-max-windows", "4",
+        "--device", "cpu",
+        "--threads", "1",
+        "--output", str(report_path),
+    ])
+    assert report_path.is_file()
+    assert report["discovery"]["mode"] == "online_joint_candidates_manifest"
+    assert len(report["candidates"]) >= 1
+    cf = report["candidates"][0]["counterfactual_audit"]
+    assert cf["total_windows"] > 0
+    assert cf["loaded_windows"] > 0
+    assert cf["jacobian_action_wrt_force_fro"] is not None
+    assert cf["jacobian_action_wrt_force_fro"] >= 0.0
+    capsys.readouterr()

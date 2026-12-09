@@ -44,6 +44,11 @@ from force_aware_act.real_robot.kl_schedule import resolve_kl_schedule, validate
 from force_aware_act.real_robot.multi_metric_control import (
     MultiMetricController, resolve_metric_mode, restore_multi_metric_controller, validation_objectives,
 )
+from force_aware_act.real_robot.joint_selection import (
+    JointSelectionConfig, JointSelectionController, gated_metric_names,
+    resolve_joint_selection_config, restore_joint_selection_controller,
+    sync_joint_candidate_files,
+)
 from force_aware_act.real_robot.evaluation import fixed_indices, index_manifest, evaluate_episodes
 from force_aware_act.real_robot.contact_latent_mode import (
     CONTACT_LATENT_MODES, contact_latent_contract, resolve_contact_latent_mode,
@@ -139,7 +144,7 @@ def validate_output_identity(output_dir, metadata, resume_step):
     for key in ("mode", "batch_size", "seed", "sampling"):
         if previous["run_config"][key] != metadata["run_config"][key]:
             raise ValueError(f"existing output directory differs in {key}")
-    for key in ("evaluation_config", "early_stopping_config", "validation_objectives", "anchor_selection", "learning_rate_schedule", "milestone_interval"):
+    for key in ("evaluation_config", "early_stopping_config", "validation_objectives", "anchor_selection", "learning_rate_schedule", "milestone_interval", "joint_selection_config"):
         if canonical(previous["run_config"].get(key)) != canonical(metadata["run_config"].get(key)):
             raise ValueError(f"existing output directory differs in {key}")
     metrics_path = output_dir / "metrics.jsonl"
@@ -200,6 +205,17 @@ def parser():
     result.add_argument("--early-stop-metrics", choices=("action", "multi"),
                         help="multi: stop only when every validation objective stalls and save each best; "
                              "default: action for new runs, saved mode for resume")
+    result.add_argument("--joint-selection", action="store_true",
+                        help="Enable two-stage force/moment-gated contact checkpoint selection "
+                             "(saves best_contact_joint.pt and Top-K joint_candidates/)")
+    result.add_argument("--joint-selection-min-step", type=int)
+    result.add_argument("--joint-selection-max-force-degradation", type=float)
+    result.add_argument("--joint-selection-max-moment-degradation", type=float)
+    result.add_argument("--joint-selection-contact-force-threshold-n", type=float)
+    result.add_argument("--joint-selection-free-weight", type=float)
+    result.add_argument("--joint-selection-contact-weight", type=float)
+    result.add_argument("--joint-selection-top-k", type=int)
+    result.add_argument("--joint-selection-min-step-gap", type=int)
     result.add_argument("--validation-anchor-stride", type=int, default=1)
     result.add_argument("--selection-metric", choices=("action_mae_rad", "episode_macro_action_mae_rad"), default="action_mae_rad")
     result.add_argument("--record-timing", action="store_true")
@@ -309,6 +325,34 @@ def main(argv=None):
                   if metric_mode == "multi" else None)
     if objectives and args.mode == "smoke":
         raise ValueError("multi-metric selection requires held-out validation; use test or train mode")
+    joint_flag_overrides = {
+        "min_step": args.joint_selection_min_step,
+        "max_force_rel_degradation": args.joint_selection_max_force_degradation,
+        "max_moment_rel_degradation": args.joint_selection_max_moment_degradation,
+        "contact_force_threshold_n": args.joint_selection_contact_force_threshold_n,
+        "action_free_weight": args.joint_selection_free_weight,
+        "action_contact_weight": args.joint_selection_contact_weight,
+        "top_k": args.joint_selection_top_k,
+        "min_candidate_step_gap": args.joint_selection_min_step_gap,
+    }
+    has_joint_overrides = any(v is not None for v in joint_flag_overrides.values())
+    if has_joint_overrides and not args.joint_selection:
+        raise ValueError("joint-selection-* parameters require --joint-selection")
+    requested_joint_cfg = (
+        JointSelectionConfig(**{k: v for k, v in joint_flag_overrides.items() if v is not None})
+        if args.joint_selection else None
+    )
+    joint_selection_config = resolve_joint_selection_config(
+        requested_enabled=args.joint_selection,
+        requested_config=requested_joint_cfg,
+        model_kind=args.model,
+        saved_run_config=payload["run_config"] if payload else None,
+    )
+    if joint_selection_config is not None:
+        if objectives is None:
+            raise ValueError("--joint-selection requires --early-stop-metrics multi and --selection-metric episode_macro_action_mae_rad")
+        if args.mode == "smoke":
+            raise ValueError("--joint-selection requires held-out validation; use test or train mode")
     if payload and args.force_prediction_steps is None:
         args.force_prediction_steps = payload["model_config"].get("force_prediction_steps")
     if payload and args.strict_force_horizon is None:
@@ -403,6 +447,8 @@ def main(argv=None):
         run_config["early_stopping_config"] = asdict(stopping_config)
     if objectives:
         run_config["validation_objectives"] = objectives
+    if joint_selection_config is not None:
+        run_config["joint_selection_config"] = joint_selection_config.to_dict()
     if args.max_sampling_epochs is not None:
         run_config["max_sampling_epochs"] = args.max_sampling_epochs
     if sampling_mode == EPISODIC_UNIFORM_SAMPLING:
@@ -443,6 +489,17 @@ def main(argv=None):
     stopping = (restore_multi_metric_controller(payload) if payload and objectives else
                 MultiMetricController(stopping_config, objectives) if objectives else
                 EarlyStoppingController(stopping_config))
+    joint_selector = (
+        restore_joint_selection_controller(payload) if payload and joint_selection_config else
+        JointSelectionController(
+            joint_selection_config,
+            gated_metric_names(args.model, data_config.force_representation),
+        ) if joint_selection_config else None
+    )
+    if joint_selector is not None and payload is not None:
+        for cand in joint_selector.candidates:
+            if not (args.output_dir / cand["slot_checkpoint"]).is_file():
+                raise ValueError(f"resume requires existing joint candidate checkpoint: {cand['slot_checkpoint']}")
     if stopping_config.patience and payload and not objectives:
         stopping.load_state_dict(payload["early_stopping_state"])
     if stopping.stopped and not args.paired_budget:
@@ -484,17 +541,22 @@ def main(argv=None):
             result["early_stopping_state"] = stopping.state_dict()
         if objectives:
             result["multi_metric_state"] = stopping.state_dict()
+        if joint_selector is not None:
+            result["joint_selection_state"] = joint_selector.state_dict()
         return result
 
     def validation_for_mode(mode):
         evaluation_data = validation_data if validation_data is not None else train_data
+        phase_threshold = (joint_selection_config.contact_force_threshold_n
+                           if joint_selection_config is not None and args.model != "act" else None)
         if extended_evaluation:
             return evaluate_episodes(args.model, model, validation_data, validation_plan,
-                                     normalization, device, args.batch_size, contact_latent_mode=mode)
+                                     normalization, device, args.batch_size, contact_latent_mode=mode,
+                                     contact_force_threshold_n=phase_threshold)
         return evaluate(args.model, model, validation_batches(
             evaluation_data, args.batch_size, max_windows=2 if args.mode == "smoke" else None),
             normalization, device, force_representation=data_config.force_representation,
-            contact_latent_mode=mode)
+            contact_latent_mode=mode, contact_force_threshold_n=phase_threshold)
 
     for step in range(start + 1, steps + 1):
         rates = apply_schedule(optimizer, lr_schedule, step, asdict(settings)) if lr_schedule else None
@@ -539,6 +601,12 @@ def main(argv=None):
                 row["best_checkpoints"] = {name: dict(best) for name, best in stopping.best.items()}
                 if stopping_config.patience:
                     row["early_stopping"] = stopping.state_dict()
+                joint_update = None
+                if joint_selector is not None:
+                    joint_update = joint_selector.update(
+                        evaluated, stopping.values, completed_epochs=sampler.completed_epochs, step=step
+                    )
+                    row["joint_selection"] = joint_update
                 for name in stopping.improved_metrics:
                     selection = {"objective": name, **stopping.best[name]}
                     if args.model == "contact":
@@ -546,6 +614,18 @@ def main(argv=None):
                     save_checkpoint(args.output_dir / selection["checkpoint"], model=model, optimizer=optimizer,
                                     sampler=sampler, global_step=step,
                                     metadata={**checkpoint_metadata(), "checkpoint_selection": selection})
+                if joint_selector is not None and joint_update is not None:
+                    sync_joint_candidate_files(
+                        args.output_dir,
+                        joint_selector,
+                        joint_update,
+                        model=model,
+                        optimizer=optimizer,
+                        sampler=sampler,
+                        step=step,
+                        metadata=checkpoint_metadata(),
+                        contact_latent_mode=(contact_mode if args.model == "contact" else None),
+                    )
             else:
                 if stopping_config.patience:
                     stopping.update(selected, completed_epochs=sampler.completed_epochs, step=step)
@@ -560,7 +640,9 @@ def main(argv=None):
                 action_control = stopping.controls["action"] if objectives else stopping
                 row["paired_action_stop_state"] = action_control.state_dict()
                 record_decisions(args.output_dir, step, action_control.stopped, args.model,
-                                 selected, best_metric, action_control.state_dict())
+                                 selected, best_metric, action_control.state_dict(),
+                                 joint_checkpoint=(joint_selection_config.checkpoint_name if joint_selector is not None else None),
+                                 joint_selection=(joint_selector.best if joint_selector is not None else None))
             should_finish = step >= 100000 and full_result.exists()
         with metrics_file.open("a") as stream:
             stream.write(json.dumps(row, ensure_ascii=False, allow_nan=False) + "\n")
@@ -596,6 +678,10 @@ def main(argv=None):
     if objectives:
         summary["best_checkpoints"] = stopping.best
         summary["multi_metric_state"] = stopping.state_dict()
+    if joint_selector is not None:
+        summary["joint_selection_best"] = joint_selector.best
+        summary["joint_selection_candidates"] = joint_selector.candidates
+        summary["joint_selection_state"] = joint_selector.state_dict()
     if lr_schedule is not None:
         summary["learning_rate_schedule"] = lr_schedule
         summary["lr_schedule_state"] = saved["lr_schedule_state"]
