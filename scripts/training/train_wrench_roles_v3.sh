@@ -84,7 +84,7 @@ if [[ -d "${HOME:-}/.cache/torch/hub/checkpoints" ]]; then
   done
 fi
 
-run_name="${model_kind}_roles_v3_${layout}_seed${seed}"
+run_name="${model_kind}_roles_v3${FORCEACT_RUN_SUFFIX:-}_${layout}_seed${seed}"
 run_dir="$output_root/runs/$run_name"
 if [[ "$phase" == test ]]; then
   run_dir="$output_root/tests/$run_name"
