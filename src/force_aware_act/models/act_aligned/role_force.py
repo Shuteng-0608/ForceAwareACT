@@ -383,10 +383,12 @@ class RoleForceHeadsV3(nn.Module):
             name: nn.Linear(config.local_force_dim, end - start)
             for name, start, end in WRENCH_ROLES
         })
-        self.residual_heads = nn.ModuleDict({
-            name: nn.Linear(config.local_force_dim, config.max_force_samples_per_interval * (end - start))
-            for name, start, end in WRENCH_ROLES
-        })
+        self.coarse_only = bool(getattr(config, "coarse_only_force", False))
+        if not self.coarse_only:
+            self.residual_heads = nn.ModuleDict({
+                name: nn.Linear(config.local_force_dim, config.max_force_samples_per_interval * (end - start))
+                for name, start, end in WRENCH_ROLES
+            })
 
     def forward(self, hidden):
         if hidden.ndim != 3 or hidden.shape[-1] != self.config.d_model:
@@ -396,6 +398,13 @@ class RoleForceHeadsV3(nn.Module):
         for name, start, end in WRENCH_ROLES:
             feature = self.adapters[name](hidden)
             state = self.state_heads[name](feature)
+            if self.coarse_only:
+                # No fine-grained head: residual is exactly zero, highrate is piecewise-constant.
+                residual = state.new_zeros(*hidden.shape[:2], slots, end - start)
+                states.append(state)
+                residuals.append(residual)
+                highrates.append(state.unsqueeze(2) + residual)
+                continue
             raw_res = self.residual_heads[name](feature).reshape(
                 *hidden.shape[:2], slots, end - start,
             )

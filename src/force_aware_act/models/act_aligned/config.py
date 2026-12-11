@@ -336,6 +336,8 @@ class ACTAlignedHighRateConfig(ACTAlignedConfig):
     # Role-v2 options; defaults preserve all legacy and v1 checkpoints.
     lateral_magnitude_feature: bool = False
     role_gate_residual_floor: float = 0.25
+    # roles_v3 only: drop the intra-interval residual head; predict coarse interval means only.
+    coarse_only_force: bool = False
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -343,6 +345,10 @@ class ACTAlignedHighRateConfig(ACTAlignedConfig):
             raise ValueError("strict_force_horizon must be a bool")
         if type(self.lateral_magnitude_feature) is not bool:
             raise ValueError("lateral_magnitude_feature must be a bool")
+        if type(self.coarse_only_force) is not bool:
+            raise ValueError("coarse_only_force must be a bool")
+        if self.coarse_only_force and self.architecture_version not in ROLE_FORCE_V3_ARCHITECTURE_VERSIONS:
+            raise ValueError("coarse_only_force is only supported on role-v3 architectures")
         if self.lateral_magnitude_feature and self.architecture_version not in ROLE_FORCE_V2_OR_V3_ARCHITECTURE_VERSIONS:
             raise ValueError("lateral_magnitude_feature is only supported on role-v2/v3 architectures")
         floor = self.role_gate_residual_floor
@@ -626,4 +632,5 @@ def canonical_model_config(values: dict) -> dict:
             result["future_force_interval_duration_s"] = 1.0 / result.get("policy_sample_rate_hz", 30.0)
         result.setdefault("lateral_magnitude_feature", False)
         result.setdefault("role_gate_residual_floor", 0.25)
+        result.setdefault("coarse_only_force", False)
     return result

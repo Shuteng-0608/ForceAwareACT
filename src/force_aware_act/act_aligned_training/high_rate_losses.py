@@ -183,8 +183,13 @@ def compute_dual_granularity_force_losses(
     *,
     role_weights: Optional[tuple[float, float, float]] = None,
     diff_weight: float = 1.0,
+    coarse_only: bool = False,
 ) -> Dict[str, torch.Tensor]:
-    """Coarse interval-mean state L1 + zero-mean residual L1 + 1st-order temporal diff L1."""
+    """Coarse interval-mean state L1 + zero-mean residual L1 + 1st-order temporal diff L1.
+
+    With ``coarse_only`` only the state loss is computed; the fine-grained terms are zero
+    constants so no gradient reaches the force head from native-rate samples.
+    """
 
     state_mask = (
         force_interval_padding_mask
@@ -198,6 +203,14 @@ def compute_dual_granularity_force_losses(
         role_weights=role_weights,
         name="force_interval_state",
     )
+    if coarse_only:
+        zero = state_loss.new_zeros(())
+        return {
+            "loss_force": state_loss,
+            "loss_force_residual": zero,
+            "loss_force_diff": zero,
+            "loss_force_highrate": zero,
+        }
     valid = ~force_sample_padding_mask
     valid_f = valid.unsqueeze(-1).to(dtype=high_rate_force_target.dtype)
     counts = valid_f.sum(dim=2, keepdim=True).clamp_min(1.0)
@@ -284,6 +297,7 @@ class ACTAlignedHighRateCriterion(nn.Module):
                 force_target_padding_mask,
                 role_weights=self.config.force_role_loss_weights,
                 diff_weight=diff_weight,
+                coarse_only=float(self.config.high_rate_force_loss_weight) == 0.0,
             )
             force_loss = force_losses["loss_force"]
             high_rate_force_loss = force_losses["loss_force_highrate"]

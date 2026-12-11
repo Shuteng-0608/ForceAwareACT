@@ -188,6 +188,9 @@ def parser():
                         help="Explicit (lateral, axial, moment) force loss weights; roles_v2/v3 default to 1/3 each")
     result.add_argument("--force-process-diff-weight", type=float,
                         help="roles_v3 weight on 1st-order temporal derivative loss inside loss_force_highrate (default 1.0)")
+    result.add_argument("--force-coarse-only", action="store_true", default=None,
+                        help="roles_v3 contact: drop fine-grained force head/losses, keep coarse interval-mean prediction; "
+                             "requires high_rate_force_loss_weight=0 and selects force/moment on the coarse state metric only")
     result.add_argument("--paired-budget", action="store_true")
     result.add_argument("--optimization-config", type=Path)
     result.add_argument("--lr-schedule-config", type=Path,
@@ -342,6 +345,10 @@ def main(argv=None):
         raise ValueError("future_force_target_mode='interval_mean' requires --force-architecture roles_v3")
     if args.force_process_diff_weight is not None and force_architecture != "roles_v3":
         raise ValueError("--force-process-diff-weight requires --force-architecture roles_v3")
+    coarse_only_force = bool(args.force_coarse_only) or bool(
+        payload and payload["model_config"].get("coarse_only_force", False))
+    if coarse_only_force and (force_architecture != "roles_v3" or args.model != "contact"):
+        raise ValueError("--force-coarse-only requires --model contact and roles_v3")
     contact_mode = resolve_contact_latent_mode(
         args.model, args.contact_latent_mode, payload["run_config"] if payload else None,
         resume=payload is not None)
@@ -352,6 +359,7 @@ def main(argv=None):
             data_config.force_representation,
             args.selection_metric,
             force_target_mode=data_config.resolved_future_force_target_mode,
+            coarse_only_force=coarse_only_force,
         )
         if metric_mode == "multi"
         else None
@@ -410,6 +418,9 @@ def main(argv=None):
         opt_values["force_process_diff_weight"] = float(args.force_process_diff_weight)
     elif force_architecture == "roles_v3" and "force_process_diff_weight" not in opt_values:
         opt_values["force_process_diff_weight"] = 1.0
+    if coarse_only_force:
+        if float(opt_values.get("high_rate_force_loss_weight", 0.5)) != 0.0:
+            raise ValueError("--force-coarse-only requires high_rate_force_loss_weight=0.0 in the optimization config")
     settings = RealRobotOptimizationConfig(**opt_values)
     steps_per_epoch = (len(train_records) + args.batch_size - 1) // args.batch_size
     kl_schedule = (resolve_kl_schedule(args.posterior_kl_schedule, args.posterior_kl_warmup_epochs,
@@ -419,7 +430,8 @@ def main(argv=None):
     compact = args.compact or args.mode == "smoke"
     config = make_model_config(args.model, data_config, compact=compact, chunk_len=args.chunk_len,
                                pretrained=not args.no_pretrained, force_prediction_steps=args.force_prediction_steps,
-                               strict_force_horizon=bool(args.strict_force_horizon), force_architecture=force_architecture)
+                               strict_force_horizon=bool(args.strict_force_horizon), force_architecture=force_architecture,
+                               coarse_only_force=coarse_only_force)
     # ACT normalizes images inside its model. Its data proxy must deliver RGB/255.
     data_model_config = config if args.model != "act" else make_model_config(
         "contact", data_config, compact=compact, chunk_len=args.chunk_len, pretrained=False)
