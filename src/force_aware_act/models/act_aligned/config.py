@@ -338,6 +338,8 @@ class ACTAlignedHighRateConfig(ACTAlignedConfig):
     role_gate_residual_floor: float = 0.25
     # roles_v3 only: drop the intra-interval residual head; predict coarse interval means only.
     coarse_only_force: bool = False
+    # roles_v3 only: coarse state = last observed wrench + learned delta (zero-initialised head).
+    force_delta_baseline: bool = False
 
     def __post_init__(self) -> None:
         super().__post_init__()
@@ -347,6 +349,10 @@ class ACTAlignedHighRateConfig(ACTAlignedConfig):
             raise ValueError("lateral_magnitude_feature must be a bool")
         if type(self.coarse_only_force) is not bool:
             raise ValueError("coarse_only_force must be a bool")
+        if type(self.force_delta_baseline) is not bool:
+            raise ValueError("force_delta_baseline must be a bool")
+        if self.force_delta_baseline and self.architecture_version != ACT_ALIGNED_ROLE_FORCE_V3_ARCHITECTURE_VERSION:
+            raise ValueError("force_delta_baseline is only supported on the role-v3 contact architecture")
         if self.coarse_only_force and self.architecture_version not in ROLE_FORCE_V3_ARCHITECTURE_VERSIONS:
             raise ValueError("coarse_only_force is only supported on role-v3 architectures")
         if self.lateral_magnitude_feature and self.architecture_version not in ROLE_FORCE_V2_OR_V3_ARCHITECTURE_VERSIONS:
@@ -633,4 +639,5 @@ def canonical_model_config(values: dict) -> dict:
         result.setdefault("lateral_magnitude_feature", False)
         result.setdefault("role_gate_residual_floor", 0.25)
         result.setdefault("coarse_only_force", False)
+        result.setdefault("force_delta_baseline", False)
     return result

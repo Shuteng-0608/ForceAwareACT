@@ -339,6 +339,7 @@ class ACTAlignedHighRateContactCVAEPolicy(ACTAlignedContactCVAEPolicy):
                 "role_visual_attention": role_visual_attention,
                 "z_F_online": gated_role_force.mean(dim=1),
                 "z_VF": gated_role_vision.mean(dim=1),
+                "force_last": self._last_valid_force(force_intervals, sample_padding_mask),
             }
         interval_tokens = self.high_rate_force_encoder(
             force_intervals,
@@ -367,7 +368,19 @@ class ACTAlignedHighRateContactCVAEPolicy(ACTAlignedContactCVAEPolicy):
             "z_VF": force_vision,
         }
 
-    def _predict_force(self, force_hidden):
+    @staticmethod
+    def _last_valid_force(force_intervals, sample_padding_mask):
+        """Newest causally valid native-rate wrench sample, [B, F] (zeros if none valid)."""
+        values = force_intervals.flatten(1, 2)
+        valid = ~sample_padding_mask.flatten(1, 2)
+        positions = torch.arange(values.shape[1], device=values.device).expand(valid.shape)
+        last = positions.masked_fill(~valid, -1).amax(1)
+        picked = values[torch.arange(len(values), device=values.device), last.clamp_min(0)]
+        return picked * (last >= 0).unsqueeze(-1).to(picked.dtype)
+
+    def _predict_force(self, force_hidden, force_last=None):
+        if self.config.architecture_version == ACT_ALIGNED_ROLE_FORCE_V3_ARCHITECTURE_VERSION:
+            return self.force_head(force_hidden, force_last=force_last)
         if self.config.architecture_version in {
             ACT_ALIGNED_ROLE_FORCE_ARCHITECTURE_VERSION,
             ACT_ALIGNED_ROLE_FORCE_V2_ARCHITECTURE_VERSION,
@@ -468,7 +481,7 @@ class ACTAlignedHighRateContactCVAEPolicy(ACTAlignedContactCVAEPolicy):
                 "policy_memory": policy_memory,
                 "decoder_hidden": decoder_hidden,
                 "pred_action": self.action_head(decoder_hidden),
-                **self._predict_force(force_hidden),
+                **self._predict_force(force_hidden, force_last=online.get("force_last")),
             }
             if decoder_intermediate is not None:
                 outputs["decoder_intermediate"] = decoder_intermediate

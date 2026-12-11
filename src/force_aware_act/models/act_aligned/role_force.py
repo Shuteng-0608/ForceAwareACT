@@ -383,6 +383,12 @@ class RoleForceHeadsV3(nn.Module):
             name: nn.Linear(config.local_force_dim, end - start)
             for name, start, end in WRENCH_ROLES
         })
+        self.delta_baseline = bool(getattr(config, "force_delta_baseline", False))
+        if self.delta_baseline:
+            # Start exactly at the hold baseline: prediction = last observed wrench + 0.
+            for head in self.state_heads.values():
+                nn.init.zeros_(head.weight)
+                nn.init.zeros_(head.bias)
         self.coarse_only = bool(getattr(config, "coarse_only_force", False))
         if not self.coarse_only:
             self.residual_heads = nn.ModuleDict({
@@ -390,14 +396,19 @@ class RoleForceHeadsV3(nn.Module):
                 for name, start, end in WRENCH_ROLES
             })
 
-    def forward(self, hidden):
+    def forward(self, hidden, force_last=None):
         if hidden.ndim != 3 or hidden.shape[-1] != self.config.d_model:
             raise ValueError("role head input must have shape [B,K,d_model]")
+        if self.delta_baseline:
+            if force_last is None or force_last.shape != (hidden.shape[0], self.config.force_dim):
+                raise ValueError("force_delta_baseline requires force_last with shape [B, force_dim]")
         states, residuals, highrates = [], [], []
         slots = self.config.max_force_samples_per_interval
         for name, start, end in WRENCH_ROLES:
             feature = self.adapters[name](hidden)
             state = self.state_heads[name](feature)
+            if self.delta_baseline:
+                state = state + force_last[:, None, start:end]
             if self.coarse_only:
                 # No fine-grained head: residual is exactly zero, highrate is piecewise-constant.
                 residual = state.new_zeros(*hidden.shape[:2], slots, end - start)
