@@ -95,57 +95,6 @@ class RoleForceHeads(nn.Module):
                 "pred_force_highrate": torch.cat(intervals, dim=-1)}
 
 
-class RoleForceHeadsV3(nn.Module):
-    """Orthogonal dual-granularity role heads: coarse interval mean + zero-mean residual.
-
-    Every interval k decomposes into:
-    - ``pred_force``: steady coarse contact state mean over interval k (shape ``[B, K_f, 6]``)
-    - ``pred_force_residual``: zero-mean intra-interval dynamic deviation across nominal
-      high-rate slots (shape ``[B, K_f, S_f, 6]``, strictly ``residual.mean(dim=2) == 0``)
-    - ``pred_force_highrate``: ``pred_force.unsqueeze(2) + pred_force_residual``
-    """
-
-    def __init__(self, config):
-        super().__init__()
-        if config.force_dim != 6:
-            raise ValueError("role-v3 prediction requires six sensor wrench channels")
-        self.config = config
-        self.adapters = nn.ModuleDict({
-            name: nn.Sequential(nn.Linear(config.d_model, config.local_force_dim), nn.GELU())
-            for name, _, _ in WRENCH_ROLES
-        })
-        self.state_heads = nn.ModuleDict({
-            name: nn.Linear(config.local_force_dim, end - start)
-            for name, start, end in WRENCH_ROLES
-        })
-        self.residual_heads = nn.ModuleDict({
-            name: nn.Linear(config.local_force_dim, config.max_force_samples_per_interval * (end - start))
-            for name, start, end in WRENCH_ROLES
-        })
-
-    def forward(self, hidden):
-        if hidden.ndim != 3 or hidden.shape[-1] != self.config.d_model:
-            raise ValueError("role head input must have shape [B,K,d_model]")
-        states, residuals, highrates = [], [], []
-        slots = self.config.max_force_samples_per_interval
-        for name, start, end in WRENCH_ROLES:
-            feature = self.adapters[name](hidden)
-            state = self.state_heads[name](feature)
-            raw_res = self.residual_heads[name](feature).reshape(
-                *hidden.shape[:2], slots, end - start,
-            )
-            residual = raw_res - raw_res.mean(dim=2, keepdim=True)
-            highrate = state.unsqueeze(2) + residual
-            states.append(state)
-            residuals.append(residual)
-            highrates.append(highrate)
-        return {
-            "pred_force": torch.cat(states, dim=-1),
-            "pred_force_residual": torch.cat(residuals, dim=-1),
-            "pred_force_highrate": torch.cat(highrates, dim=-1),
-        }
-
-
 class RoleForceEncoderV2(nn.Module):
     """Role-preserving local encoder for wrench_roles_v2.
 
@@ -379,16 +328,26 @@ class RoleForceHeadsV3(nn.Module):
             name: nn.Sequential(nn.Linear(config.d_model, config.local_force_dim), nn.GELU())
             for name, _, _ in WRENCH_ROLES
         })
+        self.delta_baseline = bool(getattr(config, "force_delta_baseline", False))
+        self.delta_bias = bool(getattr(config, "force_delta_bias", True))
+        self.delta_init_std = float(getattr(config, "force_delta_init_std", 0.0))
         self.state_heads = nn.ModuleDict({
-            name: nn.Linear(config.local_force_dim, end - start)
+            name: nn.Linear(
+                config.local_force_dim,
+                end - start,
+                bias=(self.delta_bias if self.delta_baseline else True),
+            )
             for name, start, end in WRENCH_ROLES
         })
-        self.delta_baseline = bool(getattr(config, "force_delta_baseline", False))
         if self.delta_baseline:
-            # Start exactly at the hold baseline: prediction = last observed wrench + 0.
+            # Anchor at hold baseline; tiny non-zero weight avoids freezing early adapter/query grads.
             for head in self.state_heads.values():
-                nn.init.zeros_(head.weight)
-                nn.init.zeros_(head.bias)
+                if self.delta_init_std > 0.0:
+                    nn.init.normal_(head.weight, mean=0.0, std=self.delta_init_std)
+                else:
+                    nn.init.zeros_(head.weight)
+                if head.bias is not None:
+                    nn.init.zeros_(head.bias)
         self.coarse_only = bool(getattr(config, "coarse_only_force", False))
         if not self.coarse_only:
             self.residual_heads = nn.ModuleDict({

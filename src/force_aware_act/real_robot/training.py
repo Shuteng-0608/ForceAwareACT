@@ -102,7 +102,9 @@ def canonical_training_config(values: dict[str, Any]) -> dict[str, Any]:
 def make_model_config(kind, data_config, *, compact=False, chunk_len=100, pretrained=True,
                       force_prediction_steps=None, strict_force_horizon=False,
                       force_architecture="joint", lateral_magnitude_feature=None,
-                      coarse_only_force=False, force_delta_baseline=False):
+                      coarse_only_force=False, force_delta_baseline=False,
+                      decoupled_force_queries=False, force_delta_bias=True,
+                      force_delta_init_std=0.0):
     if force_architecture not in {"joint", "roles", "roles_v2", "roles_v3"}:
         raise ValueError("force architecture must be joint, roles, roles_v2, or roles_v3")
     if force_architecture in {"roles", "roles_v2", "roles_v3"} and (kind not in {"contact", "motion"} or data_config.force_representation != "end_effector_wrench6"):
@@ -113,6 +115,10 @@ def make_model_config(kind, data_config, *, compact=False, chunk_len=100, pretra
         raise ValueError("coarse_only_force requires contact + roles_v3")
     if force_delta_baseline and (force_architecture != "roles_v3" or kind != "contact"):
         raise ValueError("force_delta_baseline requires contact + roles_v3")
+    if decoupled_force_queries and (force_architecture != "roles_v3" or kind != "contact"):
+        raise ValueError("decoupled_force_queries requires contact + roles_v3")
+    if (not force_delta_bias or float(force_delta_init_std) > 0.0) and not force_delta_baseline:
+        raise ValueError("force_delta_bias=False and force_delta_init_std>0 require force_delta_baseline=True")
     if kind not in MODEL_KINDS:
         raise ValueError(f"unknown model kind: {kind}")
     if kind == "act" and (force_prediction_steps is not None or strict_force_horizon):
@@ -164,6 +170,10 @@ def make_model_config(kind, data_config, *, compact=False, chunk_len=100, pretra
         values["coarse_only_force"] = True
     if force_delta_baseline:
         values["force_delta_baseline"] = True
+        values["force_delta_bias"] = bool(force_delta_bias)
+        values["force_delta_init_std"] = float(force_delta_init_std)
+    if decoupled_force_queries:
+        values["decoupled_force_queries"] = True
     if compact:
         values.update(local_force_dim=16, local_force_encoder_layers=1)
     values["force_prediction_steps"] = force_prediction_steps

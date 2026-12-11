@@ -462,19 +462,26 @@ class ACTAlignedHighRateContactCVAEPolicy(ACTAlignedContactCVAEPolicy):
             else:
                 decoder_hidden = decoder_output
                 decoder_intermediate = None
-            force_steps = self.config.force_prediction_len
-            force_stride = self.config.force_action_stride
-            if force_stride > 1:
-                batch_size = decoder_hidden.shape[0]
-                force_hidden = (
-                    decoder_hidden[:, :force_steps * force_stride]
-                    .reshape(batch_size, force_steps, force_stride, self.config.d_model)
-                    .mean(dim=2)
+            if bool(getattr(self.config, "decoupled_force_queries", False)):
+                force_hidden = self.query_decoder.decode_force_queries(
+                    policy_memory,
+                    memory_position=policy_position,
+                    return_intermediate=False,
                 )
-            elif force_steps < self.config.chunk_len:
-                force_hidden = decoder_hidden[:, :force_steps]
             else:
-                force_hidden = decoder_hidden
+                force_steps = self.config.force_prediction_len
+                force_stride = self.config.force_action_stride
+                if force_stride > 1:
+                    batch_size = decoder_hidden.shape[0]
+                    force_hidden = (
+                        decoder_hidden[:, :force_steps * force_stride]
+                        .reshape(batch_size, force_steps, force_stride, self.config.d_model)
+                        .mean(dim=2)
+                    )
+                elif force_steps < self.config.chunk_len:
+                    force_hidden = decoder_hidden[:, :force_steps]
+                else:
+                    force_hidden = decoder_hidden
             outputs = {
                 "policy_tokens": policy_tokens,
                 "policy_position": policy_position,

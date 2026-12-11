@@ -255,9 +255,15 @@ class ACTQueryDecoder(nn.Module):
         self.config = config
         self.query_embedding = nn.Embedding(config.chunk_len, config.d_model)
         self.decoder = ACTTransformerDecoder(config)
+        self.force_query_embedding = (
+            nn.Embedding(config.force_prediction_len, config.d_model)
+            if bool(getattr(config, "decoupled_force_queries", False))
+            else None
+        )
 
-    def forward(
+    def _decode_with_embedding(
         self,
+        embedding: nn.Embedding,
         memory: torch.Tensor,
         *,
         memory_position: Optional[torch.Tensor] = None,
@@ -267,16 +273,47 @@ class ACTQueryDecoder(nn.Module):
         _require_tokens(memory, "memory", self.config.d_model)
         _require_optional_position(memory_position, memory, "memory_position")
         batch_size = memory.shape[0]
-        query_position = self.query_embedding.weight.unsqueeze(0).expand(
-            batch_size,
-            -1,
-            -1,
-        )
+        query_position = embedding.weight.unsqueeze(0).expand(batch_size, -1, -1)
         target = torch.zeros_like(query_position)
         return self.decoder(
             target,
             memory,
             query_position=query_position,
+            memory_position=memory_position,
+            memory_padding_mask=memory_padding_mask,
+            return_intermediate=return_intermediate,
+        )
+
+    def forward(
+        self,
+        memory: torch.Tensor,
+        *,
+        memory_position: Optional[torch.Tensor] = None,
+        memory_padding_mask: Optional[torch.Tensor] = None,
+        return_intermediate: bool = False,
+    ) -> torch.Tensor:
+        return self._decode_with_embedding(
+            self.query_embedding,
+            memory,
+            memory_position=memory_position,
+            memory_padding_mask=memory_padding_mask,
+            return_intermediate=return_intermediate,
+        )
+
+    def decode_force_queries(
+        self,
+        memory: torch.Tensor,
+        *,
+        memory_position: Optional[torch.Tensor] = None,
+        memory_padding_mask: Optional[torch.Tensor] = None,
+        return_intermediate: bool = False,
+    ) -> torch.Tensor:
+        """Decode dedicated K_f force interval queries independently of action slots."""
+        if self.force_query_embedding is None:
+            raise RuntimeError("decode_force_queries requires decoupled_force_queries=True")
+        return self._decode_with_embedding(
+            self.force_query_embedding,
+            memory,
             memory_position=memory_position,
             memory_padding_mask=memory_padding_mask,
             return_intermediate=return_intermediate,

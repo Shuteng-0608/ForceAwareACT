@@ -192,7 +192,13 @@ def parser():
                         help="roles_v3 contact: drop fine-grained force head/losses, keep coarse interval-mean prediction; "
                              "requires high_rate_force_loss_weight=0 and selects force/moment on the coarse state metric only")
     result.add_argument("--force-delta-baseline", action="store_true", default=None,
-                        help="roles_v3 contact: coarse force state = last observed wrench + zero-initialised learned delta")
+                        help="roles_v3 contact: coarse force state = last observed wrench + learned delta")
+    result.add_argument("--decoupled-force-queries", action="store_true", default=None,
+                        help="roles_v3 contact: decode future force with dedicated K_f queries decoupled from action slots")
+    result.add_argument("--no-force-delta-bias", action="store_false", dest="force_delta_bias", default=None,
+                        help="roles_v3 delta baseline: disable additive bias on delta state_heads")
+    result.add_argument("--force-delta-init-std", type=float, default=None,
+                        help="roles_v3 delta baseline: std for small non-zero weight init on delta state_heads (default 0.0)")
     result.add_argument("--paired-budget", action="store_true")
     result.add_argument("--optimization-config", type=Path)
     result.add_argument("--lr-schedule-config", type=Path,
@@ -355,6 +361,20 @@ def main(argv=None):
         payload and payload["model_config"].get("force_delta_baseline", False))
     if force_delta_baseline and (force_architecture != "roles_v3" or args.model != "contact"):
         raise ValueError("--force-delta-baseline requires --model contact and roles_v3")
+    decoupled_force_queries = bool(args.decoupled_force_queries) or bool(
+        payload and payload["model_config"].get("decoupled_force_queries", False))
+    if decoupled_force_queries and (force_architecture != "roles_v3" or args.model != "contact"):
+        raise ValueError("--decoupled-force-queries requires --model contact and roles_v3")
+    force_delta_bias = (
+        bool(args.force_delta_bias) if args.force_delta_bias is not None
+        else (bool(payload["model_config"].get("force_delta_bias", True)) if payload else True)
+    )
+    force_delta_init_std = (
+        float(args.force_delta_init_std) if args.force_delta_init_std is not None
+        else (float(payload["model_config"].get("force_delta_init_std", 0.0)) if payload else 0.0)
+    )
+    if (not force_delta_bias or force_delta_init_std > 0.0) and not force_delta_baseline:
+        raise ValueError("--no-force-delta-bias and --force-delta-init-std > 0 require --force-delta-baseline")
     contact_mode = resolve_contact_latent_mode(
         args.model, args.contact_latent_mode, payload["run_config"] if payload else None,
         resume=payload is not None)
@@ -437,7 +457,10 @@ def main(argv=None):
     config = make_model_config(args.model, data_config, compact=compact, chunk_len=args.chunk_len,
                                pretrained=not args.no_pretrained, force_prediction_steps=args.force_prediction_steps,
                                strict_force_horizon=bool(args.strict_force_horizon), force_architecture=force_architecture,
-                               coarse_only_force=coarse_only_force, force_delta_baseline=force_delta_baseline)
+                               coarse_only_force=coarse_only_force, force_delta_baseline=force_delta_baseline,
+                               decoupled_force_queries=decoupled_force_queries,
+                               force_delta_bias=force_delta_bias,
+                               force_delta_init_std=force_delta_init_std)
     # ACT normalizes images inside its model. Its data proxy must deliver RGB/255.
     data_model_config = config if args.model != "act" else make_model_config(
         "contact", data_config, compact=compact, chunk_len=args.chunk_len, pretrained=False)
@@ -528,7 +551,11 @@ def main(argv=None):
             "force_prediction_duration_s": config.force_prediction_len * config.future_force_interval_s,
             "force_nominal_samples": config.force_prediction_len * data_config.samples_per_future_force_interval,
             "force_action_stride": config.force_action_stride,
-            "force_decoder_action_indices": list(range(0, config.force_action_steps, config.force_action_stride)),
+            "force_queries_decoupled": bool(getattr(config, "decoupled_force_queries", False)),
+            "force_decoder_action_indices": (
+                None if getattr(config, "decoupled_force_queries", False)
+                else list(range(0, config.force_action_steps, config.force_action_stride))
+            ),
             "contact_posterior": (
                 ("role_preserving_sequence_interaction_v3" if force_architecture == "roles_v3"
                  else ("full_action_plus_full_force" if config.force_action_steps == config.chunk_len
